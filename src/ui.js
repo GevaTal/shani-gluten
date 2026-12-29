@@ -222,7 +222,7 @@ export function createUI(root, S) {
       pick: (key, list) => `<div class="edit-row wide" data-key="${key}">${key === 'outfit' ? `<b>${txt(S.outfitTitle)}</b>` : live('labels.' + key, 'b')}<div class="picks n${list.length} ${key}" role="group">${list.map((v) => `<button class="pick" data-do="set" data-v="${v}"><i></i><span>${txt(key === 'outfit' ? S.outfits[v] : S.editor.names[v])}</span></button>`).join('')}</div></div>`,
     };
     const photoPane = () => `<div class="photo-pane" data-state="${state}"><div class="polaroid"><i class="photo-face"></i><img alt=""><i class="scan"></i></div><div class="photo-side"><p class="photo-say" role="status"></p>${`<button class="btn yellow small" data-do="photoGo">${live('photoGo')}</button>`}<p class="photo-note">${gift ? `<b>${txt(S.gift.note)}</b> ` : ''}${txt(S.editor.photoNote)}</p></div></div>`;
-    const body = () => (tab === 'photo' ? photoPane() : TABS[tab].map((k) => (k === 'outfit' ? row.pick(k, OUTFITS) : OPTIONS[k] ? row.pick(k, OPTIONS[k]) : COLORS[k] ? row.color(k) : row.range(k))).join(''));
+    const body = () => (tab === 'photo' ? `${photoPane()}<div class="photo-fix">${row.color('skin')}${['glasses', 'beard'].map((k) => row.pick(k, OPTIONS[k])).join('')}</div>` : TABS[tab].map((k) => (k === 'outfit' ? row.pick(k, OUTFITS) : OPTIONS[k] ? row.pick(k, OPTIONS[k]) : COLORS[k] ? row.color(k) : row.range(k))).join(''));
     const markup = () => `<div class="editor"><button class="tool edit-close" data-do="cancel" ${label(S.home)}>${icon('close')}</button><div class="edit-logo"></div><h2 class="edit-title">${txt(word('title'))}</h2>
       <section class="edit-panel"><div class="edit-who"><label class="edit-name">${live('name', 'b')}<input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" dir="auto"></label><div class="edit-g" role="group" ${label(word('address'))}>${live('address', 'b')}<div>${['f', 'm'].map((g) => `<button class="seg" data-do="address" data-v="${g}">${txt(S.editor[g])}</button>`).join('')}</div></div></div>
       <div class="edit-tabs" role="tablist">${[...(photo ? ['photo'] : []), ...Object.keys(TABS)].map((id) => `<button class="edit-tab t-${id}" role="tab" data-do="tab" data-v="${id}">${icon(id)}${live(id === 'photo' ? 'photo' : 'tabs.' + id)}</button>`).join('')}</div>
@@ -250,7 +250,7 @@ export function createUI(root, S) {
     }
     // the photo
     function forget() { if (url) URL.revokeObjectURL(url); url = ''; closeWho(); if (state === 'who') state = 'idle'; }
-    const SAY = { idle: 'photoHint', done: 'photoDone', noface: 'photoNoFace', busyday: 'photoBusy', fail: 'photoFail' };
+    const SAY = { idle: 'photoHint', done: 'photoDone', noface: 'photoNoFace', fail: 'photoFail' };
     function photoPaint() {
       const pane = $('.photo-pane', screenEl); if (!pane) return; pane.dataset.state = state; const img = $('img', pane); if (url && img.src !== url) img.src = url; if (!url) img.removeAttribute('src');
       $('.photo-say', pane).textContent = state === 'who' ? word('photoWho') : state === 'busy' ? S.editor.photoWait[turn % S.editor.photoWait.length] : S.editor[SAY[state]]; $('.btn', pane).disabled = state === 'busy';
@@ -442,7 +442,7 @@ export function createUI(root, S) {
       named = !!p; document.title = p ? S.title : pageTitle; player = cleanPlayer(p); hero = createHero(player); put($('.runner'), svg(150, 190, at(75, 116, hero.head('brave')))); dress();
       if (current === 'editor') editor.sync(player); else if (current === 'start') start.sync(p && player); else if (current === 'title') ui.screen('title', { ...shown, tagline: S.tagline[taglineAt] }); // the same line, in the words for this player
     },
-    /** idle busy done noface busyday fail, and who with {url, people: [{x, y, w, h}]} */
+    /** idle busy done noface fail, and who with {url, people: [{x, y, w, h}]} */
     photoState(state, data) { if (current === 'editor') editor.photo(state, data); },
     /** The answer to `startRandom`: [{look, outfit}]. */
     startChoices(list) { start.choices(list); },

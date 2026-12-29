@@ -20,10 +20,10 @@ export function changeOf(a, b) {
   if (keys.length) return keys.some((k) => typeof b.look[k] === 'string') ? 'pick' : 'slide'; return a.name !== b.name || a.g !== b.g ? 'words' : '';
 }
 
-const WHY = { noface: 'noface', busy: 'busyday' };
+const WHY = { noface: 'noface' };
 /**
  * show(player, what, fromUi): put it on the screen; what as in changeOf, or 'photo'. fromUi: the ui made this change, so it needs no news of it.
- * keep(player): save it. close(): leave the editor. photoState(name, data). analyse(file, look) as in photo.js.
+ * keep(player): save it. close(): leave the editor. photoState(name, data). analyse(file, g) as in photo.js.
  * makeUrl(file): a link to the picture, for a group photo where the player picks one of the people. The ui lets it go.
  */
 export function createEditor({ show, keep, close, photoState, analyse, rand = Math.random, makeUrl = (f) => URL.createObjectURL(f) }) {
@@ -46,7 +46,7 @@ export function createEditor({ show, keep, close, photoState, analyse, rand = Ma
     cancel() { if (!on) return; set(before, 'words', false); leave(); },
     /** Closes without a word and gives back the player from before. */
     abort() { shut(); return before; },
-    async photo(file) { if (!on || !file) return; group = null; await answer(() => analyse(file, now.look), file); },
+    async photo(file) { if (!on || !file) return; group = null; await answer(() => analyse(file, now.g), file); },
     async who(i) { const g = group; if (on && g?.people[i]) await answer(() => g.choose(i)); },
   };
 }

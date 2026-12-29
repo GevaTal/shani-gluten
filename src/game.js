@@ -323,7 +323,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   const keep = (p) => { save.player = { ...p, made: true }; store(); };
   /** She made a character of her own: a link in the address must not bring the other one back at the next visit. */
   const forgetLink = () => { try { if (playerFromLink(location.hash)) history.replaceState(null, '', location.href.split('#')[0]); } catch { /* a page without an address of its own */ } };
-  const editor = createEditor({ show: showPlayer, analyse: (file, look) => analyse(file, look), photoState: (name, data) => ui.photoState?.(name, data), keep: (p) => { if (start.on) start.edited(p); else { keep(p); forgetLink(); audio.sfx('life'); } }, close: () => { if (start.on) start.edited(null); else if (G.state !== 'start') title(); } });
+  const editor = createEditor({ show: showPlayer, analyse: (file, g) => analyse(file, g), photoState: (name, data) => ui.photoState?.(name, data), keep: (p) => { if (start.on) start.edited(p); else { keep(p); forgetLink(); audio.sfx('life'); } }, close: () => { if (start.on) start.edited(null); else if (G.state !== 'start') title(); } });
   function openEditor(tab = 'face', player = who) { editor.open(player); rig.frame(tab === 'clothes' ? 0 : 1); rig.go('editor', 0.9); face('smile', 0); ui.screen('editor', { player, photo: photoOn(), tab, start: start.on, gift: !!gift }); }
   // --- the first visit. The state is 'start' until the character is made
   const start = createStart({
