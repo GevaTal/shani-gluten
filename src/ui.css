@@ -276,8 +276,8 @@
 }
 
 /* ---------- jokes she can read */
-.ui .pop.joke { translate: -50% 0; max-width: min(calc(100vw - 32px), 760px); }
-.ui .pop.joke b { padding: 9px 24px 14px; background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-top: 13px solid var(--pink); border-radius: 6px 16px 8px 14px; box-shadow: -6px 7px 0 var(--ink); font-size: 70px; line-height: .92; text-wrap: balance; rotate: -1.5deg; -webkit-text-stroke: 0; }
+.ui .pop.joke { translate: -50% 0; max-width: min(23vw, 420px); }
+.ui .pop.joke b { padding: 9px 24px 14px; background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-top: 13px solid var(--pink); border-radius: 6px 16px 8px 14px; box-shadow: -6px 7px 0 var(--ink); font-size: clamp(34px, 3.7vw, 58px); line-height: .92; text-wrap: balance; rotate: -1.5deg; -webkit-text-stroke: 0; }
 .ui .pop.joke.on { animation-duration: 3s; } .ui .pop.joke.on b { animation: joke-in .16s ease-out both; }
 @keyframes joke-in { from { transform: scale(1.5) rotate(5deg); opacity: 0; } 70% { transform: scale(.96); opacity: 1; } }
 
@@ -316,7 +316,7 @@
 
 @media (orientation: portrait) {
   .ui .chat { max-width: 262px; } .ui .bubble p { font-size: 24px; padding: 5px 13px 7px; }
-  .ui .pop.joke b { font-size: 52px; padding: 7px 17px 12px; }
+  .ui .pop.joke { max-width: calc(100vw - 32px); } .ui .pop.joke b { font-size: 38px; padding: 6px 15px 10px; border-top-width: 9px; }
   .ui .foe-lines { background: repeating-conic-gradient(from 3deg at 50% 55%, #fff 0 1.1deg, #0000 1.4deg 7deg, #fff 7.2deg 7.8deg, #0000 8deg 17deg); -webkit-mask: radial-gradient(ellipse 75% 42% at 50% 55%, #0000 65%, #000 100%); mask: radial-gradient(ellipse 75% 42% at 50% 55%, #0000 65%, #000 100%); }
   .ui .foe-slab { top: calc(66px + var(--t)); width: 100%; translate: none; padding: 20px 18px 40px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 90%); } .ui .foe-slab::before { inset: 8px 0 9px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 90%); }
   .ui .foe-slab h2 { font-size: min(19vw, 104px); } .ui .foe-joke { margin-top: 10px !important; font-size: 28px; padding: 6px 13px 8px; } .ui .foe-tip { font-size: 20px; margin-top: 8px !important; padding: 5px 14px 6px; }
@@ -324,7 +324,7 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .ui .chat { max-width: 270px; } .ui .bubble p { font-size: 23px; padding: 3px 12px 5px; }
-  .ui .pop.joke b { font-size: 48px; padding: 5px 16px 9px; border-width: 4px; border-top-width: 9px; }
+  .ui .pop.joke b { font-size: 31px; padding: 5px 12px 8px; border-width: 4px; border-top-width: 9px; }
   .ui .foe-slab { padding: 22px calc(18px + var(--r)) 24px 44px; } .ui .foe-slab h2 { font-size: 60px; } .ui .foe-joke { font-size: 25px; margin-top: 10px !important; padding: 5px 11px 7px; } .ui .foe-tip { font-size: 19px; margin-top: 8px !important; padding: 4px 12px 5px; }
   .ui .phone-stage { inset-block: calc(8px + var(--t)) calc(14px + var(--b)); grid-template-columns: minmax(0, 250px) minmax(0, 500px); gap: 12px 28px; } .ui .phone-reader { width: 100px; } .ui .phone-stage h2 { font-size: 38px; padding: 3px 18px 7px; } .ui .phone-stage h2 em { font-size: 25px; min-width: 38px; }
   .ui .phone { padding: 8px 9px 16px; border-width: 5px; border-radius: 30px; } .ui .phone::after { bottom: 5px; height: 5px; } .ui .phone-head { padding: 4px 12px; font-size: 18px; border-radius: 18px 18px 0 0; } .ui .phone-head small { font-size: 14px; } .ui .phone-face { width: 46px; height: 46px; } .ui .phone-line { font-size: 19px; padding: 4px 13px 6px; } .ui .phone-thread { gap: 5px; } .ui .phone-dots { padding-block: 11px; } .ui .phone-stage .btn.primary { font-size: 33px; min-height: 58px; } .ui .phone-stage.blocked .btn.primary { font-size: 27px; } .ui .glass { width: 74px; }

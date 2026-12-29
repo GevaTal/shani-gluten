@@ -466,12 +466,12 @@ export function createUI(root, S) {
     },
     worldCard(i) { const w = S.worlds[i]; if (w) put(card, `<div class="world-card w${i}"><div class="tag"><div class="world-art">${WORLD_ART[i]()}</div><div class="world-text"><h2>${txt(w.name)}</h2><p>${txt(w.sub)}</p></div></div></div>`); },
     bossCard(id) { const b = S.bosses[id]; if (b) put(card, `<div class="boss-card b-${id}"><div class="half hers">${heroBust(hero, 'brave')}</div><div class="half his">${bossBust[id]()}</div><div class="slash"></div><div class="versus">${svg(160, 160, burst(80, 80, 76, 56, C.corn))}<b>${txt(S.vs)}</b></div><div class="boss-name"><h2>${txt(b.name)}</h2><p>${txt(b.sub)}</p></div></div>`); },
-    /** x, y is the point (0..1). Style 'joke': a long line on a sticker that sits above the point. */
+    /** x, y is the point (0..1). Style 'joke': a long line on a sticker, never on the road ahead: at the right edge on wide windows (the chat is on the left), under her feet on upright ones. */
     pop(text, x, y, style = 'score') {
       if (style === 'joke') popPool.forEach((p) => { if (p.classList.contains('joke')) p.className = 'pop'; }); // one joke at a time
       const p = popPool[popNext++ % popPool.length], b = p.firstChild; b.textContent = text; b.dir = /[֐-׿]/.test(text) ? 'rtl' : 'ltr'; p.className = 'pop'; // measured, so a long line stays on screen
       const W = root.clientWidth, half = Math.min(b.offsetWidth * (style === 'combo' ? 1.5 : 1.1), W - 16) / 2;
-      if (style === 'joke') { p.classList.add('joke'); const H = root.clientHeight, w = p.offsetWidth / 2 + 16, h = p.offsetHeight; p.style.left = clamp(x * W, w, W - w) + 'px'; p.style.top = clamp(y * H - h - 14, H * 0.17, H - h - 16) + 'px'; p.classList.add('on'); return; }
+      if (style === 'joke') { p.classList.add('joke'); const H = root.clientHeight, w = p.offsetWidth / 2, h = p.offsetHeight, wide = W > H; p.style.left = (wide ? W - w - 18 : W / 2) + 'px'; p.style.top = (wide ? Math.min(H * 0.5, H - h - 20) : H * 0.92 - h) + 'px'; p.classList.add('on'); return; }
       p.style.left = clamp(x * W, half + 8, W - half - 8) + 'px'; p.style.top = clamp(y, 0.12, 0.9) * 100 + '%'; p.classList.add('on', style);
     },
     chat(lines) {
