@@ -1,5 +1,5 @@
 // Shared by the hero's files: bones, and tools that build smooth skinned geometry.
-// The model faces +z (her right hand is at -x).
+// The model faces +z (the right hand is at -x).
 import * as THREE from 'three';
 import { clamp, lerp } from '../shared/look.js';
 
@@ -58,6 +58,15 @@ export function tube(pts, rad, seg = 12, sides = 7) {
   for (let i = 0; i <= seg; i++) for (let j = 0; j <= sides; j++) { const a = TAU * j / sides, r = rad(i / seg); d.copy(N[i]).multiplyScalar(cos(a)).addScaledVector(B[i], sin(a)); pos.push(P[i].x + d.x * r, P[i].y + d.y * r, P[i].z + d.z * r); nor.push(d.x, d.y, d.z); uv.push(.5, .5); if (i < seg && j < sides) { const q = i * (sides + 1) + j, s = q + sides + 1; idx.push(q, q + 1, s, q + 1, s + 1, s); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
+/** Move the points of a finished part with f(p) in place; the normals follow. */
+export function bend(g, f) {
+  const P = g.attributes.position, N = g.attributes.normal, p = V(), a = V(), b = V(), c = V(), o = V(), n = V(), E = 1e-3, d = (q, x, y, z) => f(q.copy(o).add(p.set(x, y, z)));
+  for (let i = 0; i < P.count; i++) { o.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); const x0 = d(a, -E, 0, 0).x, x1 = a.y, x2 = a.z; d(a, E, 0, 0); a.set(a.x - x0, a.y - x1, a.z - x2); const y0 = d(b, 0, -E, 0).x, y1 = b.y, y2 = b.z; d(b, 0, E, 0); b.set(b.x - y0, b.y - y1, b.z - y2); const z0 = d(c, 0, 0, -E).x, z1 = c.y, z2 = c.z; d(c, 0, 0, E); c.set(c.x - z0, c.y - z1, c.z - z2);
+    const X = n.x, Y = n.y, Z = n.z; n.copy(p.crossVectors(b, c)).multiplyScalar(X).addScaledVector(p.crossVectors(c, a), Y).addScaledVector(p.crossVectors(a, b), Z).normalize(); f(o); P.setXYZ(i, o.x, o.y, o.z); N.setXYZ(i, n.x, n.y, n.z); }
+  return g;
+}
+/** Smooth value from a table [[at, value, value...]] that goes down */
+export const table = (T, k = 1) => (y) => { let i = 0; while (i < T.length - 2 && T[i + 1][0] > y) i++; return lerp(T[i][k], T[i + 1][k], sstep(T[i][0], T[i + 1][0], y)); };
 export const finger = (r) => (t) => r * (t < .12 ? Math.sqrt(1 - (1 - t / .12) ** 2) : t > .84 ? Math.sqrt(max(0, 1 - ((t - .84) / .16) ** 2)) : 1);
 /** Paint a part and tie it to bones. w: bone name, or fn(p) -> [bone, weight, bone, weight...]. c: colour or fn(p) -> Color. */
 export function skin(g, w, c = 0xffffff) {

@@ -5,7 +5,7 @@ import { fontsReady } from './shared/look.js';
 import { createRender } from './shared/render.js';
 import { createInput } from './input.js';
 import { createGame, load } from './game.js';
-import { loadPlayer, askedPlayer } from './editor.js';
+import { askedPlayer } from './editor.js';
 
 const q = new URLSearchParams(location.search), num = (k) => (q.has(k) ? Number(q.get(k)) : null), dev = ['127.0.0.1', 'localhost'].includes(location.hostname), stub = (q.get('stub') ?? '').split(',');
 const PARTS = { hero: ['createHero'], foes: ['createFoe', 'FOES'], bosses: ['createBoss', 'createShot'], pickups: ['createPickup', 'createCornField'], worlds: ['createWorlds'], ui: ['createUI'], audio: ['createAudio'], fx: ['createFx'] };
@@ -17,7 +17,7 @@ async function part(name) {
 const weak = matchMedia('(pointer: coarse)').matches && ((navigator.deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency ?? 8) <= 4);
 
 async function boot() {
-  setPlayer(askedPlayer(loadPlayer(load()), q)); // the words first: the ui reads them while it is made
+  const known = askedPlayer(load(), q); if (known) setPlayer(known); // the words first: the ui reads them while it is made
   const M = {}, names = Object.keys(PARTS), mods = await Promise.all(names.map(part)); names.forEach((n, i) => PARTS[n].forEach((f) => { M[f] = mods[i][f]; }));
   if (dev) for (const n of names) for (const f of PARTS[n]) if (!M[f]) { (window.__stubbed ??= []).push(f); M[f] = (await import('/dev/stubs.js'))[f]; } // a half-built module
   const canvas = document.getElementById('game'), ui = M.createUI(document.getElementById('ui'), S); ui.screen('loading', { p: 0.02 }); await fontsReady;

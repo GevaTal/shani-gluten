@@ -15,25 +15,39 @@ export const COLORS = { // hex, any value allowed; the editor offers these
   glassesColor: ['#2b1631', '#7a3b1d', '#e23e2b', '#ffc93c', '#3fa7ff'],
 };
 export const RANGES = ['faceWidth', 'jaw', 'eyeSize', 'eyeTilt', 'browThick', 'browArch', 'noseLength', 'noseWidth', 'mouthWidth', 'freckles', 'wave']; // each 0..1, 0.5 = middle; freckles and wave: 0 = none
-export const SHANI = { skin: '#f5caa8', hair: 'bun', hairColor: '#1f1516', wave: 0.6, eyeColor: '#57301b', eyeSize: 0.5, eyeTilt: 0.5, browThick: 0.75, browArch: 0.35, noseLength: 0.7, noseWidth: 0.5, mouthWidth: 0.75, faceWidth: 0.5, jaw: 0.4, freckles: 0, beard: 'none', glasses: 'none', glassesColor: '#2b1631', ears: 'hoops', hat: 'none', mark: 'left' };
+// What fills the gaps in an incomplete look. Nobody in particular: every player makes or picks their own character.
+export const BASE = { skin: '#e8b48c', hair: 'curly', hairColor: '#3b2418', wave: 0.6, eyeColor: '#57301b', eyeSize: 0.55, eyeTilt: 0.5, browThick: 0.55, browArch: 0.5, noseLength: 0.5, noseWidth: 0.5, mouthWidth: 0.6, faceWidth: 0.5, jaw: 0.45, freckles: 0, beard: 'none', glasses: 'none', glassesColor: '#2b1631', ears: 'none', hat: 'none', mark: 'none' };
+// The numbers the 3D head and the 2D drawings were modelled with: with this look nothing is bent. For hero/ and ui-art.js only.
+export const MODEL = { skin: '#f5caa8', hair: 'bun', hairColor: '#1f1516', wave: 0.6, eyeColor: '#57301b', eyeSize: 0.5, eyeTilt: 0.5, browThick: 0.75, browArch: 0.35, noseLength: 0.7, noseWidth: 0.5, mouthWidth: 0.75, faceWidth: 0.5, jaw: 0.4, freckles: 0, beard: 'none', glasses: 'none', glassesColor: '#2b1631', ears: 'hoops', hat: 'none', mark: 'left' };
 export const OUTFITS = ['beans', 'tiger', 'sail', 'overalls', 'corn'];
-export const DEFAULT = { name: 'שני', g: 'f', outfit: 'beans', look: SHANI };
+const NOBODY = { f: 'הצליאקית', m: 'הצליאקי' }; // the name when there is none
+export const DEFAULT = { name: NOBODY.f, g: 'f', outfit: 'beans', look: BASE };
 
 /** Anything in, a valid look out: unknown keys dropped, bad values replaced by `base`. Used on saved data and on the server's answer. */
-export function cleanLook(x, base = SHANI) {
+export function cleanLook(x, base = BASE) {
   const o = { ...base }; if (!x || typeof x !== 'object') return o;
   for (const k in OPTIONS) if (OPTIONS[k].includes(x[k])) o[k] = x[k];
   for (const k in COLORS) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) o[k] = x[k].toLowerCase();
   for (const k of RANGES) if (Number.isFinite(x[k])) o[k] = Math.min(1, Math.max(0, x[k]));
   return o;
 }
-/** At most 12 letters; no markup and no template marks. Empty -> the default name. */
-export const cleanName = (s) => { const t = String(s ?? '').replace(/'/g, '׳').replace(/"/g, '״').replace(/[<>&{}|\\`\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim(); return [...t].slice(0, 12).join('').trim() || DEFAULT.name; };
-export const cleanPlayer = (p) => ({ name: cleanName(p?.name), g: p?.g === 'm' ? 'm' : 'f', outfit: OUTFITS.includes(p?.outfit) ? p.outfit : 'beans', look: cleanLook(p?.look) });
-/** A happy random look. */
-export function randomLook(rand = Math.random) {
+/** At most 12 letters; no markup and no template marks. Empty stays empty. */
+export const cleanName = (s) => { const t = String(s ?? '').replace(/'/g, '׳').replace(/"/g, '״').replace(/[<>&{}|\\`\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim(); return [...t].slice(0, 12).join('').trim(); };
+export const cleanPlayer = (p) => { const g = p?.g === 'm' ? 'm' : 'f'; return { name: cleanName(p?.name) || NOBODY[g], g, outfit: OUTFITS.includes(p?.outfit) ? p.outfit : 'beans', look: cleanLook(p?.look) }; };
+/** The player from a save, or null for someone who has not made a character yet. The first version filled in the name שני by itself, so that one does not count. */
+export const savedPlayer = (p) => (cleanName(p?.name) && (p.made || p.name !== 'שני') && p.look ? { ...cleanPlayer(p), made: true } : null);
+const OFTEN = { f: { hair: ['bun', 'ponytail', 'long', 'long', 'bob', 'curly', 'afro', 'short'], ears: ['none', 'studs', 'hoops'] }, m: { hair: ['short', 'short', 'short', 'curly', 'afro', 'buzz', 'bald', 'bun', 'long'], ears: ['none', 'none', 'none', 'none', 'studs'] } };
+/** A happy random look. By hand everything is open to everybody; this only says what comes up often. */
+export function randomLook(rand = Math.random, g = 'f') {
   const one = (a) => a[Math.floor(rand() * a.length)], o = {};
   for (const k in OPTIONS) o[k] = rand() < (k === 'hair' ? 0 : 0.55) ? OPTIONS[k][0] : one(OPTIONS[k]); for (const k in COLORS) o[k] = one(COLORS[k]);
   for (const k of RANGES) o[k] = k === 'freckles' ? (rand() < 0.7 ? 0 : rand()) : rand();
-  if (o.hat === 'hijab') o.beard = 'none'; return cleanLook(o);
+  for (const k in OFTEN[g]) o[k] = one(OFTEN[g][k]); if (g === 'f' && o.hat === 'kippah' || g === 'm' && ['hijab', 'scarf'].includes(o.hat)) o.hat = 'none'; if (g === 'm' && o.glasses === 'cat') o.glasses = 'square';
+  if (g === 'f') o.beard = 'none'; return cleanLook(o);
+}
+/** Three characters to choose from, clearly different from each other: [{look, outfit}]. */
+export function threeRandom(g, rand = Math.random) {
+  const out = [], far = (a, b) => (a.look.hair !== b.look.hair) + (a.look.skin !== b.look.skin) + (a.look.hairColor !== b.look.hairColor) + (a.outfit !== b.outfit);
+  for (let tries = 0; out.length < 3; tries++) { const c = { look: randomLook(rand, g === 'm' ? 'm' : 'f'), outfit: OUTFITS[Math.floor(rand() * OUTFITS.length)] }; if (tries > 60 || out.every((o) => o.look.hair !== c.look.hair && far(o, c) >= 3)) out.push(c); }
+  return out;
 }

@@ -1,11 +1,12 @@
-// The player's character: loading it from the save, and one visit to the editor. No DOM and no three.js here: Node tests use it.
-import { cleanPlayer, randomLook, DEFAULT, OUTFITS } from './shared/player.js';
+// The player's character: loading it from the save, the start of the first visit, and one visit to the editor. No DOM and no three.js here: Node tests use it.
+import { cleanPlayer, cleanName, savedPlayer, randomLook, threeRandom, OUTFITS } from './shared/player.js';
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
-/** The player from a save. Saves from before the editor had only clothes: she keeps what she wore. */
-export const loadPlayer = (save) => cleanPlayer(save?.player ?? { outfit: save?.outfits?.current });
-/** What the address asks for (tests): ?player=<json> and ?outfit=<id> go over the saved player. */
-export function askedPlayer(saved, query) { const p = parse(query.get('player')), o = query.get('outfit'); return cleanPlayer({ ...saved, ...(p && typeof p === 'object' ? p : {}), ...(o && { outfit: o }) }); }
+/** What the address asks for (tests): ?player=<json> and ?outfit=<id> go over the saved player; ?new=1 forgets the saved one. Null: a first visit. */
+export function askedPlayer(save, query) {
+  const saved = query.get('new') === '1' ? null : savedPlayer(save?.player), p = parse(query.get('player')), o = query.get('outfit'), asks = p && typeof p === 'object'; if (!saved && !asks && !o) return null;
+  return cleanPlayer({ ...saved, ...(asks ? p : {}), ...(o && { outfit: o }) });
+}
 
 /** What changed (the strongest one): 'outfit', 'pick' (hair, hat, a colour...), 'slide' (a slider moved), 'words' (name or address) or ''. */
 export function changeOf(a, b) {
@@ -16,25 +17,56 @@ export function changeOf(a, b) {
 const WHY = { noface: 'noface', busy: 'busyday' };
 /**
  * show(player, what, fromUi): put it on the screen; what as in changeOf, or 'photo'. fromUi: the ui made this change, so it needs no news of it.
- * keep(player): save it. close(): leave the editor. photoState(name). analyse(file, look) as in photo.js.
+ * keep(player): save it. close(): leave the editor. photoState(name, data). analyse(file, look) as in photo.js.
+ * makeUrl(file): a link to the picture, for a group photo where the player picks one of the people. The ui lets it go.
  */
-export function createEditor({ show, keep, close, photoState, analyse, rand = Math.random }) {
-  let on = false, before = null, now = null, ask = 0;
+export function createEditor({ show, keep, close, photoState, analyse, rand = Math.random, makeUrl = (f) => URL.createObjectURL(f) }) {
+  let on = false, before = null, now = null, ask = 0, group = null; // group: {people, choose} of the last picture, if several people are in it
   const set = (p, what, fromUi) => { const old = now; now = cleanPlayer(p); const w = what ?? changeOf(old, now); show(now, w, fromUi && w !== 'words'); }; // name and address change words all over, also in the editor
-  const leave = () => { on = false; ask++; close(); };
+  const shut = () => { on = false; ask++; group = null; }, leave = () => { shut(); close(); };
+  /** Waits for an answer about a photo. One that comes after the editor closed, or after a newer photo, is dropped. Name, address and clothes stay the player's own. */
+  async function answer(asking, file) {
+    const mine = ++ask; photoState('busy'); let r; try { r = await asking(); } catch { r = { ok: false }; }
+    if (mine !== ask) return; if (!r.ok) { photoState(WHY[r.why] ?? 'fail'); return; }
+    if (r.people) { group = r; photoState('who', { url: makeUrl(file), people: r.people }); return; }
+    set({ ...now, look: r.look }, 'photo', false); photoState('done');
+  }
   return {
     get on() { return on; }, get player() { return now; },
-    open(player) { on = true; ask++; before = now = cleanPlayer(player); },
+    open(player) { on = true; ask++; group = null; before = now = cleanPlayer(player); },
     change(p) { if (on) set(p, undefined, true); },
-    dice() { if (on) set({ ...now, look: randomLook(rand), outfit: OUTFITS[Math.floor(rand() * OUTFITS.length)] }, 'pick', false); },
-    reset() { if (on) set(DEFAULT, 'pick', false); },
+    dice() { if (on) set({ ...now, look: randomLook(rand, now.g), outfit: OUTFITS[Math.floor(rand() * OUTFITS.length)] }, 'pick', false); },
     done() { if (!on) return; show(now, '', false); keep(now); leave(); },
     cancel() { if (!on) return; set(before, 'words', false); leave(); },
-    /** Name, address and clothes stay the player's own. An answer that comes after the editor closed, or after a newer photo, is dropped. */
-    async photo(file) {
-      if (!on || !file) return; const mine = ++ask; photoState('busy'); let r; try { r = await analyse(file, now.look); } catch { r = { ok: false }; }
-      if (mine !== ask) return; if (!r.ok) { photoState(WHY[r.why] ?? 'fail'); return; }
-      set({ ...now, look: r.look }, 'photo', false); photoState('done');
-    },
+    /** Closes without a word and gives back the player from before. */
+    abort() { shut(); return before; },
+    async photo(file) { if (!on || !file) return; group = null; await answer(() => analyse(file, now.look), file); },
+    async who(i) { const g = group; if (on && g?.people[i]) await answer(() => g.choose(i)); },
+  };
+}
+
+/**
+ * The first visit, also for "new player": 1 name and address, 2 a surprise, the editor or a photo. Nothing is kept before the end.
+ * screen(step, {player, back}): 1 or 2; player null before there is a name; back: there is a way back. choices(list): three to pick from. show(player): on the hero. edit(player, tab): opens the editor.
+ * finish(player): the character is made. leave(old): back to the character from before; without one there is no way out.
+ */
+export function createStart({ screen, choices, show, edit, finish, leave, rand = Math.random }) {
+  let step = 0, old = null, now = null, three = null, editing = false; // step 0: not open; 3: the three surprises are on the screen
+  const someone = (g) => ({ look: randomLook(rand, g), outfit: OUTFITS[Math.floor(rand() * OUTFITS.length)] });
+  const go = (n) => { step = n; three = null; editing = false; screen(n, { player: now.name ? cleanPlayer(now) : null, back: n > 1 || !!old }); };
+  const put = (p) => { now = { ...now, ...p }; show(cleanPlayer(now)); }, end = (p) => { step = 0; editing = false; finish(cleanPlayer(p)); };
+  const at = (...steps) => steps.includes(step) && !editing;
+  return {
+    get on() { return step > 0; }, get step() { return step; }, get old() { return old; },
+    open(before = null) { old = before; const g = rand() < 0.5 ? 'f' : 'm'; now = { name: '', g: null, ...someone(g) }; show(cleanPlayer({ ...now, g }), true); go(1); },
+    name(d) { const name = cleanName(d?.name); if (!at(1) || !name || !['f', 'm'].includes(d.g)) return; put({ name, g: d.g, ...(d.g !== now.g && someone(d.g)) }); go(2); },
+    random() { if (!at(2, 3)) return; three = threeRandom(now.g, rand); step = 3; choices(three); put(three[0]); },
+    pick(i) { if (at(3) && three[i]) put(three[i]); },
+    ok() { if (at(3)) end(now); },
+    edit(tab) { if (!at(2, 3)) return; step = 2; three = null; editing = true; edit(cleanPlayer(now), tab); },
+    /** The editor closed: with a finished player, or null after cancel. */
+    edited(p) { if (!editing) return; if (p) end(p); else go(2); },
+    back() { if (at(3)) go(2); else if (at(2)) { go(1); } else if (at(1) && old) { step = 0; leave(old); } },
+    close() { step = 0; editing = false; },
   };
 }

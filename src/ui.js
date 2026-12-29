@@ -1,6 +1,6 @@
 // All DOM and SVG UI. Load ui.css in the page. Copy comes from S (shared/strings.js), read at the moment of use.
 import { C, shape, line, limb, oval, at, svg, pod, burst, rays, halftone, wheat, crumbs, clamp, txt, label, put, heroHead, createHero, outfitArt, logo } from './ui-art.js';
-import { OPTIONS, COLORS, RANGES, OUTFITS, DEFAULT, cleanName, cleanPlayer } from './shared/player.js';
+import { OPTIONS, COLORS, RANGES, OUTFITS, DEFAULT, cleanLook, cleanName, cleanPlayer } from './shared/player.js';
 
 const EMERALD = '#0f8a5f', SATIN = '#35c794', TROUSERS = '#eef2ff';
 const rose = (x, y, rot = 0, scale = 1) => at(x, y, limb('M0,0 Q4,30 -2,64', C.beanDark, 4) + shape('M0,34 q20,-14 28,2 q-14,10 -28,-2Z', C.bean, 4) + oval(0, -8, 21, 19, C.sauce, 5) + line('M-10,-8 q2,-12 12,-10 q10,4 6,12 q-6,8 -12,2 q-2,-6 4,-6', C.ink, 3.5), scale, rot);
@@ -47,7 +47,9 @@ const BOSS_HEAD = { challah: challahHead, spagthulhu: spagHead, ex: exHead };
 const bossFace = (id, mood) => svg(230, 230, at(115, 126, (BOSS_HEAD[id] ?? exHead)(mood), id === 'spagthulhu' ? 0.95 : id === 'ex' ? 0.86 : 1), 'face');
 
 // Busts for the "versus" card, 300 x 320, cut off at the bottom.
-const heroBust = (h, mood) => svg(300, 320, at(150, 118, h.back(), 1.24) + h.torso('M20,330 C24,262 74,238 118,232 H186 C232,238 280,262 284,330Z', 7, 150, 236, 2.2) + shape('M116,190 H184 V232 Q150,268 116,232Z', h.skin, 6) + h.collar(150, 240, 2)
+const heroTorso = (h) => (h.man ? h.torso('M0,334 C4,256 56,234 108,226 H194 C246,234 298,256 302,334Z', 7, 150, 236, 2.2) + shape('M106,186 H196 V230 Q150,266 106,230Z', h.skin, 6) : h.torso('M20,330 C24,262 74,238 118,232 H186 C232,238 280,262 284,330Z', 7, 150, 236, 2.2) + shape('M116,190 H184 V232 Q150,268 116,232Z', h.skin, 6)) + h.collar(150, 240, 2);
+const portrait = (h, mood) => `<svg viewBox="-10 -44 320 340" aria-hidden="true">${at(150, 118, h.back(), 1.24)}${heroTorso(h)}${at(150, 118, h.head(mood, false), 1.24)}</svg>`;
+const heroBust = (h, mood) => svg(300, 320, at(150, 118, h.back(), 1.24) + heroTorso(h)
   + ['M236,330 C232,240 262,150 236,60 C228,24 200,16 190,30', 'M248,330 C250,240 286,160 280,70 C276,30 252,8 236,18', 'M226,330 C214,250 238,170 214,96 C206,70 188,70 184,84'].map((d) => pod(d, 13)).join('') + limb('M52,316 Q120,318 222,298', h.skin, 30) + oval(234, 294, 26, 23, h.skin, 6) + line('M222,284 q16,-4 30,2 M222,296 q16,-3 31,2', C.ink, 4) + at(150, 118, h.head(mood, false), 1.24), 'bust');
 const bossBust = { challah: () => svg(300, 320, [[36, 292, 58, 60], [264, 292, 58, 120], [90, 262, 50, 20], [212, 262, 50, 160], [150, 292, 60, 0], [110, 318, 50, 40], [196, 318, 50, 140]].map((b) => braidLump(...b)).join('') + at(150, 144, challahHead(), 1.42), 'bust'),
   spagthulhu: () => svg(300, 320, at(150, 160, spagHead(), 1.28) + shape('M30,264 H270 L256,340 H44Z', '#c9d3e6', 7) + shape('M16,246 H284 V272 H16Z', '#eef3ff', 7) + line('M64,290 L70,322', '#fff', 9), 'bust'),
@@ -60,7 +62,7 @@ const PANELS = {
     + `<path d="M-20,356 Q200,322 420,362 V600 H-20Z" fill="${C.navy}" stroke="${C.ink}" stroke-width="6"/>` + `<ellipse cx="308" cy="400" rx="104" ry="22" fill="${C.dough}" stroke="${C.ink}" stroke-width="5"/>`
     // her, leaving
     + '<g transform="translate(2 0)">' + at(118, 111, h.back(), 0.8, -4) + h.leg([130, 284], [156, 334], [188, 364], 1, 34) + h.leg([108, 284], [92, 342], [84, 398], -1)
-    + limb('M148,206 Q172,236 156,270', h.skin, 18) + h.sleeve('M144,208 Q156,216 161,228', 25) + h.skirt('M86,272 L62,346 Q124,362 188,342 L154,272Z') + h.torso('M80,196 C92,182 144,182 158,196 C164,226 156,252 156,284 Q118,296 84,284 C84,250 74,226 80,196Z', 6, 119, 188, 0.95) + shape('M104,176 H134 V192 Q118,204 104,192Z', h.skin, 5) + h.collar(119, 190, 0.75)
+    + limb('M148,206 Q172,236 156,270', h.skin, 18) + h.sleeve('M144,208 Q156,216 161,228', 25) + h.skirt('M86,272 L62,346 Q124,362 188,342 L154,272Z') + h.torso(h.man ? 'M71,197 C90,181 148,181 167,197 C173,228 164,256 160,286 Q118,296 80,286 C76,254 65,228 71,197Z' : 'M80,196 C92,182 144,182 158,196 C164,226 156,252 156,284 Q118,296 84,284 C84,250 74,226 80,196Z', 6, 119, 188, 0.95) + shape(h.man ? 'M99,174 H139 V192 Q118,206 99,192Z' : 'M104,176 H134 V192 Q118,204 104,192Z', h.skin, 5) + h.collar(119, 190, 0.75)
     + limb('M86,206 Q44,202 40,154', h.skin, 18) + h.sleeve('M92,208 Q74,208 60,199', 25) + oval(38, 138, 15, 16, h.skin, 5) + limb('M28,130 L20,112 M38,126 L38,104 M48,130 L56,112', h.skin, 6)
     + at(118, 111, h.head('smug', false), 0.8, -4) + '</g>'
     // him, on his knees
@@ -78,7 +80,7 @@ const PANELS = {
       + `<path d="M-20,408 Q200,376 420,408 V600 H-20Z" fill="${C.beanDark}" stroke="${C.ink}" stroke-width="6"/>`
       + at(196, 153, h.back(), 0.82, 3) + h.leg([178, 326], [152, 376], [134, 420], -1) + h.leg([216, 326], [242, 376], [260, 420], 1)
       + fan.map((d) => pod(d, 13)).join('') + limb('M232,246 Q276,226 266,170', h.skin, 21) + h.sleeve('M228,250 Q246,244 256,232', 27) + oval(266, 160, 19, 18, h.skin, 5) + line('M254,154 q12,-4 24,1 M254,164 q12,-3 24,1', C.ink, 3.5) + ['M258,176 q-6,18 -14,26', 'M268,178 q0,18 4,28', 'M274,176 q8,12 16,20'].map((d) => pod(d, 10)).join('')
-      + h.skirt('M160,318 L134,384 Q196,404 262,384 L234,318Z') + limb('M160,246 Q118,266 156,304', h.skin, 21) + h.sleeve('M164,250 Q148,254 139,264', 27) + h.torso('M152,240 C166,224 226,224 240,240 C248,274 236,300 236,332 Q196,346 158,332 C158,300 144,274 152,240Z', 6, 196, 232, 1.05) + line('M236,250 Q242,276 230,320', C.corn, 5) + shape('M180,216 H212 V234 Q196,248 180,234Z', h.skin, 5) + h.collar(196, 236, 0.75)
+      + h.skirt('M160,318 L134,384 Q196,404 262,384 L234,318Z') + limb('M160,246 Q118,266 156,304', h.skin, 21) + h.sleeve('M164,250 Q148,254 139,264', 27) + h.torso(h.man ? 'M143,241 C162,223 230,223 249,241 C257,276 246,304 240,334 Q196,346 152,334 C146,304 135,276 143,241Z' : 'M152,240 C166,224 226,224 240,240 C248,274 236,300 236,332 Q196,346 158,332 C158,300 144,274 152,240Z', 6, 196, 232, 1.05) + line('M236,250 Q242,276 230,320', C.corn, 5) + shape(h.man ? 'M175,214 H217 V234 Q196,250 175,234Z' : 'M180,216 H212 V234 Q196,248 180,234Z', h.skin, 5) + h.collar(196, 236, 0.75)
       + at(196, 153, h.head('brave', false), 0.82, 3)); },
 };
 
@@ -131,7 +133,9 @@ export function createUI(root, S) {
   const isTouch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
   root.classList.toggle('touch', isTouch);
   const handlers = {}; const emit = (event, value) => (handlers[event] ?? []).forEach((fn) => fn(value));
-  let muted = false, quality = 'high', current = 'none', openedAt = 0, introStep = 0, shown = {}, player = cleanPlayer(DEFAULT), hero = createHero(player);
+  let muted = false, quality = 'high', current = 'none', openedAt = 0, introStep = 0, shown = {}, named = false, player = cleanPlayer(DEFAULT), hero = createHero(player);
+  const pageTitle = document.title; // without a player's name
+  const theLogo = (name = named ? player.name : '') => logo(name ? S : { ...S, title: pageTitle }, name);
   const beanBar = (cls) => svg(300, 26, `<path class="bean-back" d="M10,13 Q80,5 150,13 T290,13" pathLength="100"/><path class="bean-ink" d="M10,13 Q80,5 150,13 T290,13" pathLength="100"/><path class="bean-fill" d="M10,13 Q80,5 150,13 T290,13" pathLength="100"/><path class="bean-bumps" d="M10,13 Q80,5 150,13 T290,13"/>`, 'bean-bar ' + cls, 'aria-hidden="true" preserveAspectRatio="none"');
   // SVG x runs left to right, so the bar is mirrored in CSS to grow from the right.
 
@@ -157,9 +161,9 @@ export function createUI(root, S) {
   const endFace = (mood) => svg(200, 200, burst(100, 104, 98, 82, C.bean, 18, 6) + at(100, 118, hero.head(mood), 0.93));
   const phoneLine = (text) => `<p class="phone-line" dir="auto">${txt(text)}</p>`;
   const SCREENS = {
-    editor: () => editor.markup(),
+    editor: () => editor.markup(), start: () => start.markup(),
     loading: () => `<div class="loading"><div class="loading-label"><b>${txt(S.loading)}</b>${beanBar('big')}</div></div>`,
-    title: (d) => `<div class="stage title"><header>${logo(S, player.name)}<p class="tagline">${txt(S.tagline)}</p></header><nav class="menu">${button('play', S.play, 'primary')}
+    title: (d) => `<div class="stage title"><header>${theLogo()}<p class="tagline">${txt(S.tagline)}</p></header><nav class="menu">${button('play', S.play, 'primary')}
       <div class="menu-row">${d.canContinue ? button('continue', S.cont, 'yellow small') : ''}${d.endless ? button('endless', S.endless, 'green small') : `<div class="locked">${icon('lock')}<div><b>${txt(S.endless)}</b><small>${txt(S.endlessLocked)}</small></div></div>`}</div>
       <div class="menu-foot"><button class="btn edit-open" data-do="openEditor"><i>${svg(150, 156, at(75, 92, hero.head('smug'), player.look.hair === 'afro' ? 0.66 : 0.86))}</i><span>${txt(S.editor.open)}</span></button>${settings()}${d.best ? `<div class="best"><span>${txt(S.best)}</span><b>${num(d.best)}</b></div>` : ''}</div></nav></div>${isTouch ? '' : controls()}`,
     intro: () => `<div class="intro"><div class="panels" data-do="advance">${S.intro.map((p, i) => `<figure class="panel" style="--i:${i}"><div class="frame">${PANELS[p.art](S, hero)}</div><figcaption>${txt(p.text)}</figcaption></figure>`).join('')}</div><nav class="intro-nav">${button('skip', S.skip, 'plain small')}${button('advance', S.next, 'primary')}</nav></div>`,
@@ -171,7 +175,7 @@ export function createUI(root, S) {
         <i class="glass">${svg(120, 150, crumbs([[20, 126, 9], [44, 138, 6], [14, 98, 5], [66, 130, 4], [34, 112, 4], [88, 141, 7]]))}</i><i class="glass top">${svg(90, 60, crumbs([[18, 20, 6], [40, 34, 4], [62, 16, 5]]))}</i></section>
       <nav class="menu">${button('block', S.phone.block, 'primary')}</nav></div>`; },
     win: (d) => `<div class="scrim side"></div><div class="stage end win"><header><div class="end-face">${endFace('laugh')}</div><div><h2>${txt(d.title ?? S.win.t)}</h2><p>${txt(d.sub ?? S.win.s)}</p></div></header>${receipt(d)}
-      <section class="his-phone"><div class="his-head"><i>${svg(170, 200, at(85, 118, hero.head('smug')))}</i><b>${txt(player.name)}</b></div><i class="his-face">${svg(230, 260, shape('M22,262 C28,214 70,200 92,196 H138 C160,200 202,214 208,262Z', EMERALD, 7) + shape('M92,196 H138 L115,250Z', C.dough, 5) + line('M92,198 L115,248 L138,198', SATIN, 7) + at(115, 126, exHead('cry'), 0.86), 'face')}</i>${S.win.last.slice(0, -1).map((m) => `<p class="sent">${txt(m)}<s>✓</s></p>`).join('')}<small>${txt(S.win.last.at(-1))}</small></section>
+      <section class="his-phone"><div class="his-head"><i>${svg(170, 200, at(85, 118, hero.head('smug')))}</i><b>${txt(named ? player.name : '')}</b></div><i class="his-face">${svg(230, 260, shape('M22,262 C28,214 70,200 92,196 H138 C160,200 202,214 208,262Z', EMERALD, 7) + shape('M92,196 H138 L115,250Z', C.dough, 5) + line('M92,198 L115,248 L138,198', SATIN, 7) + at(115, 126, exHead('cry'), 0.86), 'face')}</i>${S.win.last.slice(0, -1).map((m) => `<p class="sent">${txt(m)}<s>✓</s></p>`).join('')}<small>${txt(S.win.last.at(-1))}</small></section>
       <p class="tip">${txt(S.win.end)}</p><nav class="menu">${button('endless', S.endless, 'primary')}<div class="menu-row">${button('again', S.again, 'yellow small')}${button('home', S.home, 'plain small')}</div></nav></div>`,
   };
   const dress = () => { root.querySelector('[data-do="pause"]').setAttribute('aria-label', S.paused); paintSettings(); };
@@ -204,11 +208,11 @@ export function createUI(root, S) {
   // --- the character editor. It holds a draft; every change goes out as `look` with the whole player, at most once per frame.
   const TABS = { face: ['skin', 'faceWidth', 'jaw', 'eyeColor', 'eyeSize', 'eyeTilt', 'browThick', 'browArch', 'noseLength', 'noseWidth', 'mouthWidth', 'freckles', 'mark'], hair: ['hair', 'hairColor', 'wave'], extras: ['beard', 'glasses', 'glassesColor', 'ears', 'hat'], clothes: ['outfit'] };
   const editor = (() => {
-    let draft = null, tab = 'face', photo = false, state = 'idle', url = '', asked = 0, turn = 0, drawn = '';
+    let draft = null, tab = 'face', photo = false, state = 'idle', url = '', asked = 0, turn = 0, drawn = '', people = null;
     const word = (path) => path.split('.').reduce((o, k) => o?.[k], S.editor), live = (path, tag = 'span', cls = '') => `<${tag} class="${cls}" data-s="${path}">${txt(word(path))}</${tag}>`; // data-s: refreshed when the form of address changes
-    const small = (look, mood = 'smug') => svg(170, 200, at(85, 108, heroHead(look, mood), 0.79));
+    const small = (look, mood = 'smug') => svg(170, 200, at(85, 108, heroHead(look, mood, true, draft.g), 0.79));
     const value = (key) => (key === 'outfit' ? draft.outfit : draft.look[key]);
-    const picture = (key, v) => (key === 'outfit' ? outfitArt(v) : small({ ...draft.look, [key]: v }));
+    const picture = (key, v) => (key === 'outfit' ? outfitArt(v, draft.g) : small({ ...draft.look, [key]: v }));
     const row = {
       color: (key) => `<div class="edit-row wide" data-key="${key}">${live('labels.' + key, 'b')}<div class="swatches" role="group" ${label(S.editor.labels[key])}>${COLORS[key].map((c) => `<button class="swatch" data-do="set" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}<label class="swatch free"><input type="color" data-key="${key}" ${label(S.editor.labels[key])}></label></div></div>`,
       range: (key) => `<label class="edit-row slide" data-key="${key}">${live('labels.' + key, 'b')}<input type="range" min="0" max="1" step="0.01" data-key="${key}"></label>`,
@@ -227,32 +231,70 @@ export function createUI(root, S) {
       for (const r of all('.edit-row')) { const key = r.dataset.key, v = value(key); let hit = false; r.querySelectorAll('[data-do="set"]').forEach((b) => { const on = b.dataset.v === v; hit ||= on; if (b.ariaPressed !== String(on)) b.setAttribute('aria-pressed', String(on)); });
         const range = r.querySelector('[type="range"]'), color = r.querySelector('[type="color"]'); if (range) { if (+range.value !== v) range.value = v; range.style.setProperty('--v', v); } if (color) { if (color.value !== v) color.value = v; color.parentElement.style.setProperty('--c', v); color.parentElement.classList.toggle('on', !hit); } }
       $('.edit-row[data-key="glassesColor"]', screenEl)?.classList.toggle('off', draft.look.glasses === 'none');
-      const now = JSON.stringify(draft.look) + tab; if (now !== drawn) { drawn = now; for (const b of all('.pick')) { const key = b.closest('.edit-row').dataset.key; if (key !== 'outfit' || !b.firstChild.firstChild) put(b.firstChild, picture(key, b.dataset.v)); } const face = $('.photo-face', screenEl); if (face) put(face, small(draft.look, 'laugh')); }
+      const now = JSON.stringify(draft.look) + tab, form = draft.g; if (now + form !== drawn) { const turned = !drawn.endsWith(form); drawn = now + form; for (const b of all('.pick')) { const key = b.closest('.edit-row').dataset.key; if (key !== 'outfit' || turned || !b.firstChild.firstChild) put(b.firstChild, picture(key, b.dataset.v)); } const face = $('.photo-face', screenEl); if (face) put(face, small(draft.look, 'laugh')); }
       const box = $('.edit-logo', screenEl); if (box.dataset.name !== draft.name + draft.g) { box.dataset.name = draft.name + draft.g; put(box, logo({ ...S, title: '' }, draft.name)); }
     }
-    function open(d) { draft = cleanPlayer(d.player ?? player); photo = !!d.photo; tab = 'face'; state = 'idle'; drawn = ''; forget(); }
+    function open(d) { draft = cleanPlayer(d.player ?? player); photo = !!d.photo; tab = photo && d.tab === 'photo' ? 'photo' : TABS[d.tab] ? d.tab : 'face'; state = 'idle'; drawn = ''; forget(); }
     function ready() { $('.name', screenEl).value = draft.name; turnTo(tab); $('.edit-tab[aria-selected="true"]', screenEl).focus({ preventScroll: true }); }
-    function turnTo(id) { tab = id; root.dataset.tab = id; const box = $('.edit-body', screenEl); put(box, body()); box.scrollTop = 0; drawn = ''; paint(); if (id === 'photo') photoPaint(); emit('editorTab', id); }
+    function turnTo(id) { if (id !== 'photo' && state !== 'busy') forget(); tab = id; root.dataset.tab = id; const box = $('.edit-body', screenEl); put(box, body()); box.scrollTop = 0; drawn = ''; paint(); if (id === 'photo') photoPaint(); emit('editorTab', id); }
     const flush = () => { if (!asked) return; cancelAnimationFrame(asked); asked = 0; emit('look', structuredClone(draft)); ui.setPlayer(draft); }; // the drawings here follow too, whatever the game does
     function changed(now) { paint(); if (!asked) asked = requestAnimationFrame(flush); if (now) flush(); }
     function set(key, v) { if (key === 'outfit') draft.outfit = v; else draft.look[key] = v; changed(); }
     function sync(p) {
-      const field = $('.name', screenEl); if (document.activeElement !== field || cleanName(field.value) !== p.name) field.value = p.name; draft = structuredClone(p);
+      const field = $('.name', screenEl); if (document.activeElement !== field || (cleanName(field.value) && cleanName(field.value) !== p.name)) field.value = p.name; draft = structuredClone(p);
       all('[data-s]').forEach((n) => { const w = word(n.dataset.s); if (n.textContent !== w) n.textContent = w; }); $('.edit-g', screenEl).setAttribute('aria-label', S.editor.address);
       all('.picks.outfit .pick span').forEach((n) => { n.textContent = S.outfits[n.parentElement.dataset.v]; }); if (tab === 'photo') photoPaint(); paint();
     }
     // the photo
-    function forget() { if (url) URL.revokeObjectURL(url); url = ''; }
+    function forget() { if (url) URL.revokeObjectURL(url); url = ''; closeWho(); if (state === 'who') state = 'idle'; }
     const SAY = { idle: 'photoHint', done: 'photoDone', noface: 'photoNoFace', busyday: 'photoBusy', fail: 'photoFail' };
     function photoPaint() {
       const pane = $('.photo-pane', screenEl); if (!pane) return; pane.dataset.state = state; const img = $('img', pane); if (url && img.src !== url) img.src = url; if (!url) img.removeAttribute('src');
-      $('.photo-say', pane).textContent = state === 'busy' ? S.editor.photoWait[turn % S.editor.photoWait.length] : S.editor[SAY[state]]; $('.btn', pane).disabled = state === 'busy';
+      $('.photo-say', pane).textContent = state === 'who' ? S.editor.photoWho : state === 'busy' ? S.editor.photoWait[turn % S.editor.photoWait.length] : S.editor[SAY[state]]; $('.btn', pane).disabled = state === 'busy';
     }
-    function photoState(next) { state = next === 'busy' || SAY[next] ? next : 'fail'; if (state === 'busy') turn = 0; if (tab === 'photo') photoPaint(); }
+    function photoState(next, data) {
+      if (next === 'who' && data?.people?.length) { state = 'who'; people = data.people; if (data.url && data.url !== url) { if (url) URL.revokeObjectURL(url); url = data.url; } if (tab !== 'photo') turnTo('photo'); openWho(); return; }
+      closeWho(); state = next === 'busy' || SAY[next] ? next : 'fail'; if (state === 'busy') turn = 0; if (tab === 'photo') photoPaint(); else if (state !== 'busy') forget();
+    }
     function take(file) {
       if (!file || state === 'busy' || !photo) return; if (tab !== 'photo') turnTo('photo'); if (file.type && !file.type.startsWith('image/')) { forget(); photoState('fail'); return; }
       forget(); url = URL.createObjectURL(file); photoState('busy'); flush(); emit('photo', file);
     }
+    // several people: the picture with a numbered frame on every face, and the same faces as buttons
+    const sizes = new ResizeObserver(() => placeWho());
+    function closeWho() { sizes.disconnect(); $('.who', screenEl)?.remove(); people = seen = null; }
+    function openWho() {
+      const list = people; closeWho(); people = list; photoPaint(); const box = el('who', `<div class="who-photo"><div class="who-fit" data-do="whoNear"><i class="who-pic"><img alt=""></i>${list.map((_, i) => `<i class="who-frame" data-v="${i}"></i>`).join('')}${list.map((_, i) => `<b class="who-no" data-v="${i}">${i + 1}</b>`).join('')}</div></div>
+        <div class="who-side"><h2>${txt(S.editor.photoWho)}</h2><div class="who-faces ${list.length > 6 ? 'many' : ''}" role="group">${list.map((_, i) => `<button class="who-face" data-do="who" data-v="${i}" ${label(S.editor.photoWho + ' ' + (i + 1))}><i><img alt=""></i><b>${i + 1}</b></button>`).join('')}</div><button class="btn small yellow" data-do="photoOther"><span>${txt(S.editor.photoOther)}</span></button></div><button class="tool who-close" data-do="whoClose" ${label(S.start.back)}>${icon('close')}</button>`);
+      $('.editor', screenEl).append(box); const img = $('.who-pic img', box); img.onload = placeWho; for (const i of box.querySelectorAll('img')) i.src = url; sizes.observe($('.who-photo', box)); (root.classList.contains('keys') ? $('.who-face', box) : document.activeElement)?.[root.classList.contains('keys') ? 'focus' : 'blur']();
+      for (const type of ['pointerover', 'focusin']) box.addEventListener(type, (e) => { const v = e.target.closest('[data-v]')?.dataset.v; box.querySelectorAll('.who-frame, .who-no').forEach((n) => n.classList.toggle('hot', n.dataset.v === v)); });
+    }
+    /** The part of the picture to show, in its pixels: all of it, or, when the faces fill little of it, the part around them. */
+    function around(W, H) {
+      const side = Math.max(...people.map((p) => Math.max(p.w * W, p.h * H))), x = Math.max(0, Math.min(...people.map((p) => p.x)) * W - side * 0.9), y = Math.max(0, Math.min(...people.map((p) => p.y)) * H - side * 1.1), X = Math.min(W, Math.max(...people.map((p) => p.x + p.w)) * W + side * 0.9), Y = Math.min(H, Math.max(...people.map((p) => p.y + p.h)) * H + side * 1.3);
+      return (X - x) * (Y - y) < W * H * 0.6 ? { x, y, w: X - x, h: Y - y } : { x: 0, y: 0, w: W, h: H };
+    }
+    let seen = null; // that part, and where the faces are in it
+    const cut = (img, W, H, a) => Object.assign(img.style, { width: (W / a.w) * 100 + '%', height: (H / a.h) * 100 + '%', left: (-a.x / a.w) * 100 + '%', top: (-a.y / a.h) * 100 + '%' });
+    function placeWho() {
+      const box = $('.who', screenEl), img = box && $('.who-pic img', box); if (!img?.naturalWidth) return; const W = img.naturalWidth, H = img.naturalHeight, room = $('.who-photo', box), fit = $('.who-fit', box), part = around(W, H), k = Math.min(room.clientWidth / part.w, room.clientHeight / part.h), w = part.w * k, h = part.h * k; cut(img, W, H, part); fit.style.width = w + 'px'; fit.style.height = h + 'px';
+      const r = people.map((p) => ({ a: Math.max(16, p.w * W * k * 1.12), b: Math.max(16, p.h * H * k * 1.08), cx: ((p.x + p.w / 2) * W - part.x) * k, cy: ((p.y + p.h / 2) * H - part.y) * k })), done = []; seen = r; box.classList.toggle('tiny', r.some((f) => f.a < 44)); const size = Math.max(...[...box.querySelectorAll('.who-no')].map((n) => n.offsetWidth));
+      box.querySelectorAll('.who-frame').forEach((n, i) => { const f = r[i]; Object.assign(n.style, { left: f.cx - f.a / 2 + 'px', top: f.cy - f.b / 2 + 'px', width: f.a + 'px', height: f.b + 'px' }); });
+      const over = (x, y, q, qs) => Math.max(0, size - Math.abs(x - q.x)) * Math.max(0, size - Math.abs(y - q.y)) * qs;
+      box.querySelectorAll('.who-no').forEach((n, i) => { // the number stands beside its frame, where it covers no other number and no face
+        const f = r[i], dx = (f.a + size) / 2, dy = (f.b + size) / 2; let best = null;
+        for (const [x, y] of [[0, -dy], [0, dy], [-dx, -dy + size], [dx, -dy + size], [-dx, dy - size], [dx, dy - size], [-dx, -dy], [dx, -dy], [-dx, dy], [dx, dy]]) {
+          const X = f.cx + x, Y = f.cy + y, out = Math.max(0, size / 2 - X, X + size / 2 - w, size / 2 - Y, Y + size / 2 - h), cost = out * 200 + done.reduce((s, q) => s + over(X, Y, q, 10), 0) + r.reduce((s, q) => s + Math.max(0, (q.a + size) / 2 - Math.abs(X - q.cx)) * Math.max(0, (q.b + size) / 2 - Math.abs(Y - q.cy)), 0);
+          if (!best || cost < best.cost - 0.5) best = { cost, x: X, y: Y };
+        } done.push(best); n.style.left = clamp(best.x, size / 2, w - size / 2) + 'px'; n.style.top = clamp(best.y, size / 2, h - size / 2) + 'px'; });
+      box.querySelectorAll('.who-face img').forEach((n, i) => { const p = people[i], s = Math.min(W, H, Math.max(p.w * W, p.h * H) * 1.5), x = clamp((p.x + p.w / 2) * W - s / 2, 0, W - s), y = clamp((p.y + p.h / 2) * H - s / 2, 0, H - s); cut(n, W, H, { x, y, w: s, h: s }); });
+    }
+    /** A tap on the picture means the closest face, if there is one near. */
+    function nearest(e) {
+      if (!seen) return -1; const at = $('.who-fit', screenEl).getBoundingClientRect(), x = e.clientX - at.left, y = e.clientY - at.top;
+      const best = seen.map((f, i) => ({ i, far: Math.hypot(Math.max(0, Math.abs(x - f.cx) - f.a / 2), Math.max(0, Math.abs(y - f.cy) - f.b / 2)), mid: Math.hypot(x - f.cx, y - f.cy) })).sort((a, b) => a.far - b.far || a.mid - b.mid)[0]; return best.far < 28 ? best.i : -1;
+    }
+    function choose(i) { closeWho(); photoState('busy'); emit('photoWho', i); }
     screenEl.addEventListener('animationiteration', (e) => { if (e.animationName === 'photo-turn') { turn++; photoPaint(); } });
     screenEl.addEventListener('input', (e) => { if (current !== 'editor') return; const f = e.target; if (f.classList.contains('name')) { draft.name = cleanName(f.value); changed(); } else if (f.dataset.key) set(f.dataset.key, f.type === 'range' ? +f.value : f.value); });
     screenEl.addEventListener('change', (e) => { if (current !== 'editor') return; const f = e.target; if (f.type === 'file') { take(f.files[0]); f.value = ''; } else if (f.classList.contains('name')) f.value = draft.name; });
@@ -260,45 +302,87 @@ export function createUI(root, S) {
     screenEl.addEventListener('focusin', (e) => { if (e.target.classList.contains('name')) e.target.select(); });
     const isField = (n) => n instanceof HTMLInputElement && screenEl.contains(n);
     return {
-      open, markup, ready, sync, photo: photoState, isField,
-      act(action, b) {
+      open, markup, ready, sync, leave() { cancelAnimationFrame(asked); asked = 0; forget(); }, photo: photoState, isField,
+      act(action, b, e) {
+        if (action === 'who') { choose(+b.dataset.v); return true; } if (action === 'whoNear') { const i = nearest(e); if (i >= 0) choose(i); return true; } if (action === 'whoClose') { forget(); photoPaint(); return true; }
         if (action === 'set') set(b.closest('.edit-row').dataset.key, b.dataset.v); else if (action === 'tab') turnTo(b.dataset.v); else if (action === 'address') { draft.g = b.dataset.v; changed(true); }
-        else if (action === 'photoGo') $('[type="file"]', screenEl).click();
-        else if (action === 'dice' || action === 'reset') { flush(); if (action === 'dice') restart(b, 'roll'); emit(action); }
+        else if (action === 'photoGo' || action === 'photoOther') $('[type="file"]', screenEl).click();
+        else if (action === 'dice') { flush(); restart(b, 'roll'); emit('dice'); } else if (action === 'reset') { cancelAnimationFrame(asked); asked = 0; forget(); emit('newPlayer'); }
         else if (action === 'done') { asked ||= 1; flush(); forget(); emit('editorDone', structuredClone(draft)); } else if (action === 'cancel') { cancelAnimationFrame(asked); asked = 0; forget(); emit('editorCancel'); } else return false;
         return true;
       },
       /** true: the key belongs to a field, so neither the menu nor the game may see it. */
       key(e) {
-        if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (isField(e.target) && e.target.type === 'text') e.target.blur(); else editor.act('cancel'); return true; }
+        if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (isField(e.target) && e.target.type === 'text') e.target.blur(); else editor.act(people ? 'whoClose' : 'cancel'); return true; }
         if (!isField(e.target)) return false; e.stopPropagation(); if (e.target.type === 'text' && e.code.endsWith('Enter') && !e.isComposing) { e.preventDefault(); e.target.blur(); }
         return true;
       },
     };
   })();
 
-  function act(action, b) {
+  // --- the start: 1 who are you, 2 what do you look like
+  const start = (() => {
+    let step = 1, g = '', who = null, photo = false, back = false, list = null, picked = -1;
+    const seg = () => ['f', 'm'].map((v) => `<button class="seg" data-do="startG" data-v="${v}" aria-pressed="${v === g}">${txt(S.editor[v])}</button>`).join('');
+    const one = () => `<div class="start-one"><div class="start-logo">${theLogo('')}</div><div class="start-him"><i>${bossBust.ex()}</i></div><section class="start-panel"><h2>${txt(S.start.title)}</h2><p class="start-lead">${txt(S.start.lead)}</p>
+      <label class="edit-name" data-need="name"><b>${txt(S.start.name)}</b><input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" dir="auto"></label><div class="edit-g" data-need="g" role="group" ${label(S.start.address)}><b>${txt(S.start.address)}</b><div>${seg()}</div></div>
+      <div class="start-foot">${back ? `<button class="btn small plain" data-do="startBack"><span>${txt(S.start.back)}</span></button>` : ''}<button class="btn primary" data-do="startGo"><span>${txt(S.start.go)}</span></button></div></section></div>`;
+    const option = (id, art, words, sub) => `<button class="start-opt o-${id}" data-do="${{ random: 'startRandom', build: 'startBuild', photo: 'startPhoto' }[id]}">${icon(art)}<span><b>${txt(words)}</b><small>${txt(sub)}</small></span></button>`;
+    const cards = () => `<h3>${txt(S.start.which)}</h3><div class="start-cards" data-need="pick" role="group" ${label(S.start.which)}>${list.map((c, i) => `<button class="start-card" style="--i:${i}" data-do="startPick" data-v="${i}" aria-pressed="${i === picked}" ${label(`${i + 1}. ${S.outfits[c.outfit] ?? ''}`)}><i>${portrait(createHero(cleanPlayer({ name: who.name, g: who.g, outfit: c.outfit, look: c.look })), ['smug', 'laugh', 'brave'][i % 3])}</i></button>`).join('')}<button class="start-more" data-do="startRandom">${icon('dice')}<b>${txt(S.start.more)}</b></button></div>`;
+    const choices = () => (list ? cards() : option('random', 'dice', S.start.random, S.start.randomSub)) + `<div class="start-ways">${option('build', 'clothes', S.start.build, S.start.buildSub)}${photo ? option('photo', 'photo', S.start.photo, S.start.photoSub) : ''}</div>`;
+    const two = () => `<div class="editor start-two"><div class="edit-logo">${theLogo(who.name)}</div><h2 class="edit-title">${txt(S.start.how)}</h2><section class="edit-panel"><div class="start-body">${choices()}</div><div class="edit-foot"><button class="btn small plain" data-do="startBack"><span>${txt(S.start.back)}</span></button><button class="btn primary" data-do="startOk"><span>${txt(S.start.ok)}</span></button></div></section></div>`;
+    function paint(focus) { const box = $('.start-body', screenEl); put(box, choices()); box.classList.toggle('chosen', !!list); $('.start-two', screenEl).classList.toggle('chosen', !!list); if (root.classList.contains('keys')) $(focus, box)?.focus({ preventScroll: true }); }
+    /** Friendly, without words: what is still empty shakes and stays marked. */
+    function miss(id) { const box = $(`[data-need="${id}"]`, screenEl); box.classList.add('missing'); restart(box, 'shake'); (id === 'name' ? $('.name', box) : $('button', box)).focus({ preventScroll: true }); }
+    const field = () => $('.name', screenEl);
+    screenEl.addEventListener('input', (e) => { if (current === 'start' && e.target === field() && cleanName(e.target.value)) e.target.closest('[data-need]').classList.remove('missing'); });
+    return {
+      markup: () => (step === 2 ? two() : one()),
+      open(d) { step = d.step === 2 ? 2 : 1; who = d.player ? cleanPlayer(d.player) : null; if (step === 2 && !who) who = cleanPlayer(null); g = who?.g ?? ''; photo = !!d.photo; back = d.back ?? !!d.player?.made; list = null; picked = -1; },
+      ready() { if (step === 2) { if (root.classList.contains('keys') || !isTouch) $('.start-opt', screenEl).focus({ preventScroll: true }); return; } field().value = who?.name ?? ''; if (!isTouch) field().focus({ preventScroll: true }); },
+      choices(l) { if (current !== 'start' || step !== 2) return; const first = !list; list = l.map((c) => ({ look: cleanLook(c.look), outfit: c.outfit })); picked = 0; paint(first ? '.start-card' : '.start-more'); },
+      sync(p) { if (step !== 2 || !p || p.name === who.name) return; who = { ...who, name: p.name }; put($('.edit-logo', screenEl), theLogo(p.name)); },
+      act(action, b) {
+        if (action === 'startG') { g = b.dataset.v; b.closest('[data-need]').classList.remove('missing'); screenEl.querySelectorAll('.seg').forEach((n) => n.setAttribute('aria-pressed', String(n === b))); }
+        else if (action === 'startGo') { const name = cleanName(field().value); if (!g) miss('g'); if (!name) miss('name'); if (name && g) { field().blur(); emit('startName', { name, g }); } }
+        else if (action === 'startPick') { picked = +b.dataset.v; const box = b.parentElement; box.classList.remove('missing'); box.querySelectorAll('.start-card').forEach((n) => n.setAttribute('aria-pressed', String(n === b))); emit('startPick', picked); }
+        else if (action === 'startOk') { if (picked < 0) miss('pick'); else emit('startOk'); } else return false;
+        return true;
+      },
+      key(e) {
+        const typing = e.target === field(); if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (typing && document.activeElement === e.target && isTouch) e.target.blur(); else if (step === 2 || back) emit('startBack'); return true; }
+        if (!typing) return false; e.stopPropagation(); if (e.isComposing) return true; // letters, space and arrows belong to the field
+        if (e.code.endsWith('Enter')) { e.preventDefault(); if (!e.repeat) start.act('startGo'); } else if (e.code === 'ArrowDown') { e.preventDefault(); $('.seg', screenEl).focus(); } return true;
+      },
+    };
+  })();
+  // The part of the window above a phone's keyboard. `low`: only the fields stay.
+  const view = window.visualViewport;
+  function measure() { const h = view?.height ?? innerHeight, w = view?.width ?? innerWidth; if ((view?.scale ?? 1) > 1.01) return; root.style.setProperty('--view', h + 'px'); root.style.setProperty('--view-top', (view?.offsetTop ?? 0) + 'px'); root.classList.toggle('low', h < 300 || (w < 560 && h < 540)); root.classList.toggle('lowest', h < 300 && w >= 560); }
+  for (const type of ['resize', 'scroll']) (view ?? window).addEventListener(type, measure); measure();
+
+  function act(action, b, e) {
     if (action === 'fill' || action === 'block') { phonePress(action === 'block'); return; }
-    if (current === 'editor' && editor.act(action, b)) return;
+    if (current === 'editor' && editor.act(action, b, e)) return; if (current === 'start' && start.act(action, b)) return;
     if (action === 'mute') { muted = !muted; paintSettings(); emit('mute', muted); return; }
     if (action === 'quality') { quality = quality === 'high' ? 'low' : 'high'; paintSettings(); emit('quality', quality); return; }
     if (action === 'advance') { if (introStep < S.intro.length - 1) { introStep++; paintIntro(); } else emit('next'); return; }
     emit(action);
   }
   const tooSoon = () => ['over', 'win', 'phone'].includes(current) && performance.now() - openedAt < SCREEN_GUARD_MS;
-  root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (!b || (screenEl.contains(b) && tooSoon())) return; if (hud.contains(b)) b.blur(); act(b.dataset.do, b); });
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (!b || (screenEl.contains(b) && tooSoon())) return; if (hud.contains(b)) b.blur(); act(b.dataset.do, b, e); });
   addEventListener('pointerdown', () => root.classList.remove('keys'), true);
   addEventListener('keydown', (e) => {
     root.classList.add('keys');
-    if (current === 'editor' && editor.key(e)) return;
+    if ((current === 'editor' && editor.key(e)) || (current === 'start' && start.key(e))) return;
     if (current === 'none' || current === 'loading' || e.ctrlKey || e.metaKey || e.altKey) return;
-    const list = [...screenEl.querySelectorAll('button')].filter((b) => b.offsetParent); if (!list.length) return;
+    const list = [...($('.who', screenEl) ?? screenEl).querySelectorAll('button')].filter((b) => b.offsetParent); if (!list.length) return;
     if (current === 'phone' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { $('.phone-scroll', screenEl).scrollBy(0, e.code === 'ArrowUp' ? -90 : 90); e.preventDefault(); e.stopPropagation(); return; }
     const here = list.indexOf(document.activeElement); const step = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1 }[e.code]; // RTL: left is forward
     if (step) { list[here < 0 ? 0 : (here + step + list.length) % list.length].focus(); } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { if (!e.repeat && !tooSoon()) (list[here] ?? (current === 'editor' ? null : screenEl.querySelector('.primary') ?? list[0]))?.click(); } else return;
     e.preventDefault(); e.stopPropagation();
   }, true);
-  addEventListener('keyup', (e) => { if (current === 'editor' && editor.isField(e.target)) { e.stopPropagation(); return; } if (e.code === 'Space' && screenEl.contains(document.activeElement)) e.preventDefault(); }, true); // no second native click
+  addEventListener('keyup', (e) => { if (['editor', 'start'].includes(current) && editor.isField(e.target)) { e.stopPropagation(); return; } if (e.code === 'Space' && screenEl.contains(document.activeElement)) e.preventDefault(); }, true); // no second native click
 
   // --- HUD state, written to the DOM only on change
   const last = {}; const changed = (key, value) => last[key] !== value && ((last[key] = value), true);
@@ -318,6 +402,7 @@ export function createUI(root, S) {
     setQuality(v) { quality = v === 'low' ? 'low' : 'high'; paintSettings(); },
     screen(name, data = {}) {
       if (name === 'editor') { if (current === 'editor') { if (data.player) editor.sync(cleanPlayer(data.player)); return; } editor.open(data); }
+      if (name !== 'editor' && current === 'editor') editor.leave(); if (name === 'start') start.open(data);
       if (name === 'loading' && current === 'loading') { screenEl.style.setProperty('--p', clamp(data.p ?? 0, 0, 1) * 100); return; }
       current = name; shown = data; openedAt = performance.now(); introStep = 0; screenEl.className = 'screen is-' + name; root.dataset.screen = name;
       screenEl.style.setProperty('--p', clamp(data.p ?? 0, 0, 1) * 100);
@@ -326,15 +411,17 @@ export function createUI(root, S) {
       put(screenEl, SCREENS[name]?.(data) ?? ''); if (name === 'phone') { phone = { step: 'typing', queue: [...data.last] }; $('.phone', screenEl).classList.add('typing-now'); typeNext(); } paintSettings(); if (name === 'intro') paintIntro();
       root.classList.toggle('held', name === 'pause');
       if (!['none', 'pause'].includes(name)) { [chat, speech, hint].forEach((n) => n.classList.remove('on')); card.replaceChildren(); popPool.forEach((p) => (p.className = 'pop')); }
-      if (name === 'editor') editor.ready(); else screenEl.querySelector('.primary')?.focus({ preventScroll: true });
+      if (name === 'editor') editor.ready(); else if (name === 'start') start.ready(); else screenEl.querySelector('.primary')?.focus({ preventScroll: true });
     },
-    /** The player changed: redraws the hero, the logo and the words. Call the setPlayer() of strings.js first. */
+    /** The player changed: redraws the hero, the logo, the words and the page's title. Call the setPlayer() of strings.js first. null: nobody yet, the logo has no name. */
     setPlayer(p) {
-      player = cleanPlayer(p); hero = createHero(player); put($('.runner'), svg(150, 190, at(75, 116, hero.head('brave')))); dress();
-      if (current === 'editor') editor.sync(player); else if (current === 'title') ui.screen('title', shown);
+      named = !!p; document.title = p ? S.title : pageTitle; player = cleanPlayer(p); hero = createHero(player); put($('.runner'), svg(150, 190, at(75, 116, hero.head('brave')))); dress();
+      if (current === 'editor') editor.sync(player); else if (current === 'start') start.sync(p && player); else if (current === 'title') ui.screen('title', shown);
     },
-    /** idle busy done noface busyday fail */
-    photoState(state) { if (current === 'editor') editor.photo(state); },
+    /** idle busy done noface busyday fail, and who with {url, people: [{x, y, w, h}]} */
+    photoState(state, data) { if (current === 'editor') editor.photo(state, data); },
+    /** The answer to `startRandom`: [{look, outfit}]. */
+    startChoices(list) { start.choices(list); },
     showHud(on) { hud.classList.toggle('on', !!on); },
     hud(h) {
       if (changed('score', Math.floor(h.score))) $('.hud-score').innerHTML = num(h.score);
@@ -380,5 +467,5 @@ export function createUI(root, S) {
     },
     hint(text) { if (!text) { hint.classList.remove('on'); return; } hint.innerHTML = `<p></p>`; hint.firstChild.textContent = text; restart(hint, 'on'); },
   };
-  ui.setPlayer(DEFAULT); return ui;
+  ui.setPlayer(null); return ui;
 }

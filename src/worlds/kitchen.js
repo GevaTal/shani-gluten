@@ -1,4 +1,4 @@
-// World 0. Shani's own dining table at 02:14, and she is five centimetres tall.
+// World 0. the hero's own dining table at 02:14, and she is five centimetres tall.
 import * as THREE from 'three';
 import { canvasTex } from '../shared/look.js';
 import { Kit, Row, G, U, LEN, atlas, lathe, tube, sausage, mix, rng, solidMat, airMat, floorMesh, dustMesh } from './kit.js';

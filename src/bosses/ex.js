@@ -1,4 +1,4 @@
-// The Gluten himself: Shani's ex. A tall sticky dough man with a wheat quiff, an open satin shirt, a rose and far too much confidence.
+// The Gluten himself: the hero's ex. A tall sticky dough man with a wheat quiff, an open satin shirt, a rose and far too much confidence.
 import * as THREE from 'three';
 import { clamp, lerp } from '../shared/look.js';
 import { C, mix, sstep, rng, ell, cap, box, both, sculpt, limb, tube, slab, heartGeo, fromGeo, M, Bones, Clay } from './sculpt.js';

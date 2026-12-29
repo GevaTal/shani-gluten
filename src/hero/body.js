@@ -1,18 +1,30 @@
 // Body, five outfits with their canvases, and the moving skirt.
 import { mergeGeometries } from '../../vendor/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex, clamp, lerp } from '../shared/look.js';
-import { sin, cos, exp, abs, max, min, PI, TAU, hypot, V, sstep, col, NC, SKA, SKR, SK0, SKL, grid, blob, tube, finger, skin, loft } from './geo.js';
+import { sin, cos, exp, abs, max, min, PI, TAU, hypot, V, sstep, col, NC, SKA, SKR, SK0, SKL, grid, blob, tube, finger, skin, loft, bend, table } from './geo.js';
 import { shadeOf } from './look.js';
 
 // ------------------------------------------------------------------ body
 // the material holds the skin colour; these are shades of it
 const SKIN = col(0xffffff), SKIN_D = shadeOf('#e5ab86'), SKIN_P = shadeOf('#eca384');
 const two = (a, b, y, h) => (p) => { const w = sstep(y + h, y - h, p.y); return [a, 1 - w, b, w]; }; // a above y, b below
-export function buildBody() {
-  const parts = [], inked = [], add = (g, w, c, i = true) => { skin(g, w, c); parts.push(g); if (i) inked.push(g); return g; }, tc = col(0);
+// The male body: the same parts, bent. Shoulders and chest wider, waist and hips straight, thicker neck, arms and calves.
+export const ARM_OUT = .05; // how far his arms move out, bones too
+const TS = [[1.09, 1.36, 1.32], [1.05, 1.28, 1.14], [1.0, 1.32, 1.13], [.93, 1.30, 1.13], [.86, 1.16, 1.05], [.79, 1.0, .98], [.73, .97, .97], [.6, .95, .96]], tsx = table(TS), tsz = table(TS, 2), AK = table([[1.07, 1.08], [.95, 1.24], [.86, 1.2], [.8, 1.15], [.68, 1.2], [.61, 1.12]]), PX = table([[.75, .96], [.66, .93], [.5, .92], [.36, .90], [.3, .96], [.1, .98]]), LK = table([[.5, 1.04], [.32, 1.06], [.22, 1.16], [.1, 1.12]]);
+const MALE = {
+  none: (p) => p,
+  neck: (p) => { const k = lerp(1.15, 1.62, sstep(1.045, 1.085, p.y)) - .14 * sstep(1.12, 1.2, p.y); p.x *= k; p.z *= k; return p; },
+  torso: (p) => { const y = p.y; p.y += .012 * sstep(.06, .14, abs(p.x)) * sstep(.94, 1.02, y); p.x *= tsx(y); p.z *= tsz(y); return p; },
+  shirt: (p) => { const y = p.y, k = sstep(.84, .75, y); MALE.torso(p); p.x *= 1 + .07 * k; p.z *= 1 + .09 * k; p.y -= .05 * k; return p; }, // worn over the trousers
+  arm: (p) => { const s = p.x < 0 ? -1 : 1, k = AK(p.y), x0 = s * lerp(.158, .18, sstep(1.0, .62, p.y)); p.x = x0 + (p.x - x0) * k + s * ARM_OUT; p.z *= k; if (p.y < .605) p.y = .605 + (p.y - .605) * 1.1; return p; },
+  leg: (p) => { const s = p.x < 0 ? -1 : 1, k = LK(p.y); p.x = s * .095 + (p.x - s * .095) * k; p.z *= k; return p; },
+  pants: (p) => { const k = PX(p.y); p.x *= k; p.z *= lerp(1, k, .7); return p; },
+};
+export function buildBody(male = false) {
+  const parts = [], inked = [], add = (g, w, c, i = true) => { skin(g, w, c); if (male) bend(g, MALE[zone]); parts.push(g); if (i) inked.push(g); return g; }, tc = col(0); let zone = 'neck';
   // neck
   add(loft([[1.2, .05, .05, 0, -.01], [1.13, .05, .05, 0, -.008], [1.07, .058, .055], [1.03, .075, .06]], 18, 6), two('head', 'chest', 1.12, .05), (p) => tc.copy(SKIN).lerp(SKIN_D, sstep(1.1, 1.16, p.y) * .75));
-  for (const s of [-1, 1]) { const S = s < 0 ? 'R' : 'L', arm = 'arm' + S, fore = 'fore' + S, hand = 'hand' + S;
+  for (const s of [-1, 1]) { const S = s < 0 ? 'R' : 'L', arm = 'arm' + S, fore = 'fore' + S, hand = 'hand' + S; zone = 'arm';
     // arm, wrist to shoulder in one piece
     add(loft([[1.0, .04, .04, s * .16], [.92, .0465, .0475, s * .166], [.86, .043, .044, s * .17], [.8, .039, .041, s * .173, -.002], [.75, .0405, .042, s * .175], [.68, .034, .036, s * .178], [.62, .0275, .03, s * .18], [.585, .026, .032, s * .18]], 14, 18), two(arm, fore, .8, .05), (p) => tc.copy(SKIN).lerp(SKIN_P, .25 * exp(-(((p.y - .8) / .03) ** 2))));
     // hand
@@ -25,6 +37,7 @@ export function buildBody() {
       add(tube([[hx - .004, .59, .025], [hx - .008, .57, .05], [hx - .012, .545, .066], [hx - .016, .52, .069]], finger(.0155), 12, 8), hand, SKIN);
     }
     // leg
+    zone = 'leg';
     const lx = s * .095, thigh = 'thigh' + S, shin = 'shin' + S, foot = 'foot' + S;
     add(loft([[.52, .064, .066, lx], [.42, .06, .062, lx], [.35, .053, .056, lx, .003], [.31, .05, .053, lx, .003], [.25, .0515, .056, lx, -.008], [.19, .045, .05, lx, -.007], [.12, .0345, .038, lx, -.004], [.07, .033, .038, lx, -.004], [.035, .034, .042, lx]], 16, 20), (p) => { const k = sstep(.38, .29, p.y), f = sstep(.11, .06, p.y); return [thigh, 1 - k, shin, k * (1 - f), foot, k * f]; }, (p) => tc.copy(SKIN).lerp(SKIN_P, .35 * exp(-(((p.y - .335) / .03) ** 2)) * sstep(0, .05, p.z)));
     add(blob(V(lx, .036, .028), V(.043, .04, .098), 18, 14, (p) => { const f = (p.z + .06) / .19; p.x = lx + (p.x - lx) * (.8 + .32 * sstep(.2, .8, f)) - s * .006 * sstep(.4, 1, f); if (p.y > .036) p.y -= .02 * sstep(.4, 1, f) * (p.y - .036) / .04; p.y = max(p.y, .004 + .012 * sstep(.006, .0, p.y) * 0); }), foot, SKIN);
@@ -51,40 +64,41 @@ function paintDenim(c, w) {
     c.fillStyle = '#9dc1e8'; c.fillRect(0, 878, w, 62); c.fillStyle = '#e8f1fb'; for (let x = 0; x < w; x += 7) c.fillRect(x, 916 - R() * 22, 5, 40); c.strokeStyle = '#3f67a8'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 876); c.lineTo(w, 876); c.stroke(); c.fillStyle = '#2f4c85'; c.fillRect(0, 942, w, 82);
 }
 // ------------------------------------------------------------------ outfits. One mapped mesh each: top, sleeves, shorts or skirt
-// Canvas 1024x2048. y 0-512: the top, once round her (x 512 = front). Below it: left a sleeve, right plain colours and the collar. y 1024-2048: shorts, or skirt.
+// Canvas 1024x2048. y 0-512: the top, once round the body (x 512 = front). Below it: left a sleeve, right plain colours and the collar. y 1024-2048: shorts, or skirt.
 const TEE = [[1.088, .07, .062], [1.076, .084, .07], [1.055, .118, .078], [1.028, .152, .088], [.985, .168, .1], [.93, .168, .108, 0, .004], [.87, .163, .112, 0, .005], [.82, .164, .114, 0, .004], [.785, .172, .12, 0, .002], [.757, .172, .12], [.742, .158, .108], [.75, .14, .09]];
 const teeAt = (y, k) => { let i = 0; while (i < 9 && TEE[i + 1][0] > y) i++; const a = TEE[i], b = TEE[i + 1]; return lerp(a[k] ?? 0, b[k] ?? 0, clamp((a[0] - y) / (a[0] - b[0]), 0, 1)); };
 const topY = (y) => clamp((1.09 - y) / .35, .004, .996) * 512, slY = (y) => 516 + clamp((1.07 - y) / .19, 0, 1) * 248, skY = (y) => 1028 + clamp((.76 - y) / .42, 0, 1) * 504;
 const swatch = (k) => () => [(544 + 64 * k) / 1024, 1 - 640 / 2048];
 const SKIRT = [[.757, .166, .116], [.742, .174, .124], [.68, .196, .15], [.6, .217, .176], [.5, .239, .199], [.42, .255, .215], [.354, .268, .228], [.343, .266, .226], [.35, .257, .217], [.5, .228, .188], [.68, .185, .14], [.742, .162, .112]];
 
-export function buildCloth(id) {
-  const parts = [], inked = [], add = (g, w, i = true) => { skin(g, w); parts.push(g); if (i) inked.push(g); return g; };
+export function buildCloth(id, male = false) {
+  const parts = [], inked = [], add = (g, w, i = true) => { skin(g, w); if (male) bend(g, MALE[add.zone]); parts.push(g); if (i) inked.push(g); return g; }, dress = id === 'sail' && !male; add.zone = id === 'sail' ? 'shirt' : 'torso';
   const teeW = (p) => { const h = sstep(.86, .75, p.y), c = sstep(.84, .95, p.y), sh = sstep(.08, .16, abs(p.x)) * sstep(.93, 1.02, p.y) * .75; return [p.x < 0 ? 'clavR' : 'clavL', c * sh, 'chest', c * (1 - sh), 'spine', max(0, 1 - c - h), 'hips', h]; };
   if (id === 'corn') cob(add, teeW); else add(loft(TEE, 38, 26, { pw: 2.1, uv: (u, v, p) => [u, 1 - topY(p.y) / 2048], mod: (p, u) => { const k = sstep(.95, .8, p.y) * sstep(.735, .77, p.y), a = TAU * u, r = 1 + k * (.018 * sin(a * 9 + p.y * 30) + .012 * sin(a * 5 - p.y * 22)); p.x *= r; p.z *= r; } }), teeW);
   const uvAll = (g, f) => { const t = g.attributes.uv, q = f(); for (let i = 0; i < t.count; i++) t.setXY(i, q[0], q[1]); return g; };
   if (id !== 'sail' && id !== 'corn') add(uvAll(tube(Array.from({ length: 17 }, (_, i) => V(-sin(TAU * i / 16) * .073, 1.086 + .008 * cos(TAU * i / 16), -cos(TAU * i / 16) * .066)), () => .0085, 32, 6), swatch(0)), 'chest', false);
-  for (const s of [-1, 1]) { const S = s < 0 ? 'R' : 'L', sw = (p) => { const w = sstep(1.06, .99, p.y) * .85 + .15; return ['clav' + S, 1 - w, 'arm' + S, w]; };
-    if (id === 'tiger') add(loft([[1.05, .004, .004, s * .13], [1.044, .024, .030, s * .134], [1.02, .043, .05, s * .143], [.98, .052, .056, s * .155], [.93, .051, .053, s * .164], [.89, .046, .048, s * .168], [.87, .038, .04, s * .17]], 18, 11, { uv: swatch(1) }), sw); // bare shoulder
+  for (const s of [-1, 1]) { const S = s < 0 ? 'R' : 'L', sw = (p) => { const w = sstep(1.06, .99, p.y) * .85 + .15; return ['clav' + S, 1 - w, 'arm' + S, w]; }; add.zone = 'arm';
+    if (id === 'tiger' && !male) add(loft([[1.05, .004, .004, s * .13], [1.044, .024, .030, s * .134], [1.02, .043, .05, s * .143], [.98, .052, .056, s * .155], [.93, .051, .053, s * .164], [.89, .046, .048, s * .168], [.87, .038, .04, s * .17]], 18, 11, { uv: swatch(1) }), sw); // bare shoulder
     else add(loft([[1.066, .004, .004, s * .13], [1.06, .03, .036, s * .135], [1.03, .054, .06, s * .146], [.98, .061, .066, s * .158], [.92, .066, .069, s * .168], [.893, .067, .07, s * .171], [.885, .061, .064, s * .171], [.9, .05, .05, s * .17]], 20, 14, { uv: (u, v, p) => [.004 + u * .49, 1 - slY(p.y) / 2048] }), sw); }
-  if (id === 'sail') skirtParts(add, uvAll); else if (id === 'overalls') dungarees(add, uvAll); else if (id === 'corn') husk(add, uvAll); else shorts(add, uvAll, 1);
+  add.zone = 'torso'; if (id === 'sail') collar(add); if (dress) skirtParts(add, uvAll); else if (id === 'overalls') dungarees(add, uvAll); else if (id === 'corn') husk(add, uvAll); else shorts(add, uvAll, 1, 1, id !== 'sail');
   return { geo: mergeGeometries(parts), ink: inked };
 }
 /** Knee-length shorts. full = denim with seams and threads; else plain, a little slimmer, to go under the dress. */
-function shorts(add, uvAll, full, slim = .8) {
+function shorts(add, uvAll, full, slim = .8, frayed = true) {
+  add.zone = 'pants';
   const f = full ? 1 : slim, thin = (rows, g = f) => rows.map(([y, a, b, x = 0]) => [y, a * g, b * g, x * lerp(1, .93, full ? 0 : 1)]), d = full ? 1 : .62;
   add(loft(thin([[.75, .148, .098], [.756, .164, .113], [.73, .167, .117], [.69, .175, .123], [.66, .179, .125], [.64, .165, .108], [.615, .12, .07], [.6, .06, .03], [.597, .003, .003]], full ? 1 : .92), 40 * d, 22 * d, { pw: 2.2, uv: full ? (u, v) => [u, .5 - .25 * clamp((v - .11) / .8, 0, .99)] : swatch(2) }), (p) => { const k = sstep(.64, .54, p.y) * .5 * sstep(.02, .1, abs(p.x)); return ['hips', 1 - k, p.x < 0 ? 'thighR' : 'thighL', k]; });
   for (const s of [-1, 1]) { const S = s < 0 ? 'R' : 'L';
     add(loft(thin([[.72, .004, .004, s * .085], [.7, .065, .09, s * .086], [.655, .0885, .1195, s * .09], [.6, .0955, .1285, s * .093], [.5, .101, .126, s * .1], [.425, .105, .121, s * .106], [.368, .109, .12, s * .11], [.357, .106, .116, s * .11], [.362, .098, .106, s * .108], [.42, .06, .064, s * .098]]), 30 * d, 26 * d, { pw: 2.9, uv: full ? (u, v) => [u, .25 - .25 * clamp(v / .95, .02, .98)] : swatch(2),
       mod: (p, u) => { const k = sstep(.55, .38, p.y), r = 1 + k * .022 * sin(TAU * u * 5 + s); p.x = s * .1 + (p.x - s * .1) * r; p.z *= r; if (s * p.x < .003) p.x = s * .003; } }), (p) => { const k = sstep(.67, .56, p.y); return ['hips', 1 - k, 'thigh' + S, k]; });
-    if (full) for (let i = 0; i < 26; i++) { const a = TAU * (i + .3 * sin(i * 7)) / 26, l = .014 + .012 * abs(sin(i * 12.9)), px = max(.006, .11 + sin(a) * .106), pz = cos(a) * .116; add(uvAll(tube([[s * px, .364, pz], [s * (px + .003 * sin(i * 3)), .364 - l * .5, pz * 1.02], [s * (px + .008 * sin(i * 5)), .364 - l, pz * 1.03]], (q) => .0036 * (1 - q * .6), 2, 3), () => [.5, .045]), 'thigh' + S, false); } } // frayed threads
+    if (full && frayed) for (let i = 0; i < 26; i++) { const a = TAU * (i + .3 * sin(i * 7)) / 26, l = .014 + .012 * abs(sin(i * 12.9)), px = max(.006, .11 + sin(a) * .106), pz = cos(a) * .116; add(uvAll(tube([[s * px, .364, pz], [s * (px + .003 * sin(i * 3)), .364 - l * .5, pz * 1.02], [s * (px + .008 * sin(i * 5)), .364 - l, pz * 1.03]], (q) => .0036 * (1 - q * .6), 2, 3), () => [.5, .045]), 'thigh' + S, false); } } // frayed threads
 }
+/** shirt collar: folded down, open in front, with two points */
+function collar(add) { add(grid(34, 5, (u, v, p) => { const a = lerp(.3, TAU - .3, u), e = min(a, TAU - a) - .3, drop = .034 + .03 * exp(-((e / .4) ** 2)), y = 1.098 - drop * v ** 1.2, rx = max(.071, teeAt(y - .004, 1)) + .008 + .01 * sin(PI * v), rz = max(.063, teeAt(y - .004, 2)) + .010 + .01 * sin(PI * v); p.set(sin(a) * rx, y, cos(a) * rz); }, { uv: (u, v) => [.51 + .48 * u, 1 - lerp(784, 1008, v) / 2048] }), 'chest'); }
 function skirtParts(add, uvAll) {
   shorts(add, uvAll, 0);
   const col2 = (p) => { const a = (Math.atan2(p.x, p.z) + TAU) % TAU / TAU * NC, i = Math.floor(a) % NC, f = a - Math.floor(a), j = (i + 1) % NC, h = sstep(.725, .752, p.y), l = sstep(.57, .46, p.y), w = []; if (h > 0) w.push('hips', h); for (const [n, q] of [[i, 1 - f], [j, f]]) { if (q * (1 - h) * (1 - l) > 0) w.push('sk' + n, q * (1 - h) * (1 - l)); if (q * l > 0) w.push('sl' + n, q * l); } return w; };
   const inner = swatch(3)(); add(loft(SKIRT, 60, 24, { uv: (u, v, p) => (v < 7.2 / 11 ? [u, 1 - skY(p.y) / 2048] : inner), mod: (p, u) => { const k = sstep(.74, .42, p.y), a = TAU * u, r = 1 + k * (.045 * cos(a * 9) + .016 * sin(a * 5 + 1)); p.x *= r; p.z *= r; } }), col2);
-  // shirt collar: folded down, open in front, with two points
-  add(grid(34, 5, (u, v, p) => { const a = lerp(.3, TAU - .3, u), e = min(a, TAU - a) - .3, drop = .034 + .03 * exp(-((e / .4) ** 2)), y = 1.098 - drop * v ** 1.2, rx = max(.071, teeAt(y - .004, 1)) + .008 + .01 * sin(PI * v), rz = max(.063, teeAt(y - .004, 2)) + .010 + .01 * sin(PI * v); p.set(sin(a) * rx, y, cos(a) * rz); }, { uv: (u, v) => [.51 + .48 * u, 1 - lerp(784, 1008, v) / 2048] }), 'chest');
   // waist tie, bow at the back
   add(loft([[.778, .166, .116], [.773, .179, .128], [.755, .182, .131], [.737, .181, .13], [.731, .168, .118]], 34, 6, { pw: 2.1, uv: swatch(4) }), 'hips');
   const z = -.142, flat = (g, k, o) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, o + (P.getZ(i) - o) * k); return g; };
@@ -96,10 +110,11 @@ function skirtParts(add, uvAll) {
 const LEG = [[.70, .06, .08, .086], [.655, .0885, .117, .09], [.6, .0955, .122, .093], [.5, .094, .110, .097], [.42, .088, .100, .098], [.335, .083, .094, .098], [.25, .080, .091, .098], [.19, .080, .091, .098], [.178, .088, .099, .098], [.125, .089, .1, .098], [.115, .084, .095, .098], [.13, .058, .064, .098]], legY = (y) => 1540 + clamp((.7 - y) / .59, 0, 1) * 500;
 /** Dungarees: bib and straps are painted on the tee, long legs with turned-up ends. */
 function dungarees(add, uvAll) {
+  add.zone = 'pants';
   add(loft([[.752, .150, .100], [.758, .168, .117], [.73, .172, .121], [.69, .178, .126], [.66, .180, .126], [.64, .165, .108], [.615, .12, .07], [.6, .06, .03], [.597, .003, .003]], 40, 20, { pw: 2.2, uv: (u, v) => [u, .5 - .24 * clamp((v - .11) / .8, 0, .99)] }), (p) => { const k = sstep(.64, .54, p.y) * .5 * sstep(.02, .1, abs(p.x)); return ['hips', 1 - k, p.x < 0 ? 'thighR' : 'thighL', k]; });
   for (const s of [-1, 1]) { const S = s < 0 ? 'R' : 'L';
     add(loft(LEG.map(([y, a, b, x]) => [y, a, b, s * x]), 28, 30, { pw: 2.5, uv: (u, v, p) => [u, 1 - (v > .93 ? 2044 : legY(p.y)) / 2048], mod: (p, u) => { const k = sstep(.45, .3, p.y) * .02, r = 1 + k * sin(TAU * u * 4 + p.y * 40 + s); p.x = s * .098 + (p.x - s * .098) * r; p.z *= r; if (s * p.x < .003) p.x = s * .003; } }), (p) => { const k = sstep(.67, .56, p.y), q = sstep(.39, .28, p.y); return k < 1 ? ['hips', 1 - k, 'thigh' + S, k] : ['thigh' + S, 1 - q, 'shin' + S, q]; });
-    const z = teeAt(.965, 2) + .004; add(uvAll(blob(V(s * .078, .968, z - .008), V(.021, .021, .011), 12, 8), swatch(1)), 'chest', false); add(uvAll(blob(V(s * .078, .968, z + .002), V(.010, .010, .006), 8, 6), swatch(3)), 'chest', false); }
+    add.zone = 'torso'; const z = teeAt(.965, 2) + .004; add(uvAll(blob(V(s * .078, .968, z - .008), V(.021, .021, .011), 12, 8), swatch(1)), 'chest', false); add(uvAll(blob(V(s * .078, .968, z + .002), V(.010, .010, .006), 8, 6), swatch(3)), 'chest', false); add.zone = 'pants'; }
 }
 // The cob: kernels all round, wide in the middle, round below
 const COB = [[1.09, .068, .060], [1.078, .092, .076], [1.05, .134, .092], [1.0, .168, .112, 0, .002], [.93, .184, .130, 0, .004], [.86, .196, .144, 0, .004], [.79, .204, .152, 0, .003], [.72, .206, .155], [.66, .199, .149], [.615, .178, .132], [.585, .130, .094], [.578, .05, .04], [.578, .003, .003]], cobY = (y) => 4 + clamp((1.09 - y) / .515, 0, 1) * 504;
@@ -109,17 +124,17 @@ function leaf(pts, side, half, w, add) {
   const n = pts.length - 1; add(grid(10, 12, (u, v, p) => { const f = v * n, i = min(n - 1, Math.floor(f)), t = f - i, a = TAU * u, W = half * sin(PI * clamp(.16 + .84 * v, 0, 1)) ** .75, c = cos(a), up = pts[min(n, i + 1)].clone().sub(pts[i]).cross(side).normalize(); p.copy(pts[i]).lerp(pts[i + 1], t).addScaledVector(side, c * W).addScaledVector(up, sin(a) * .008 - .10 * abs(c) * W); }, { flip: true, uv: (u, v) => [.75 + .22 * cos(TAU * u), 1 - lerp(776, 1016, v) / 2048] }), w);
 }
 function husk(add, uvAll) {
-  shorts(add, uvAll, 0, .9);
+  shorts(add, uvAll, 0, .9); add.zone = 'none';
   SKA.forEach((a, i) => { const s = sin(a), c = cos(a), side = V(c, 0, -s), R = (y, o) => V(s * (SKR[i] + o), y, c * (SKR[i] + o)), L = i % 2 ? .03 : 0; // husk leaves hang from the waist and move like a skirt
     leaf([R(.745, .024), R(.69, .042), R(.61, .062), R(.52, .084), R(.44 + L, .112), R(.385 + L, .158)], side, .078, (p) => { const h = sstep(.70, .74, p.y), l = sstep(.57, .46, p.y); return h > 0 ? (h < 1 ? ['hips', h, 'sk' + i, 1 - h] : ['hips', 1]) : l > 0 ? (l < 1 ? ['sk' + i, 1 - l, 'sl' + i, l] : ['sl' + i, 1]) : ['sk' + i, 1]; }, add); });
-  for (let i = 0; i < 9; i++) { const a = TAU * (i + .5) / 9, s = sin(a), c = cos(a), side = V(c, 0, -s), big = i % 2 ? 1 : .86, R = (x, y) => V(s * x * 1.12, y, c * x * .94); // a collar of leaves
+  add.zone = 'torso'; for (let i = 0; i < 9; i++) { const a = TAU * (i + .5) / 9, s = sin(a), c = cos(a), side = V(c, 0, -s), big = i % 2 ? 1 : .86, R = (x, y) => V(s * x * 1.12, y, c * x * .94); // a collar of leaves
     leaf([R(.064, 1.088), R(.10, 1.105), R(.15, 1.092), R(.15 + .052 * big, 1.045), R(.15 + .078 * big, .985)], side, .052, (p) => { const k = sstep(.09, .19, abs(p.x)) * .6; return k > 0 ? ['chest', 1 - k, p.x < 0 ? 'clavR' : 'clavL', k] : ['chest', 1]; }, add); }
 }
 function paintOveralls(c, w, { sw, clip, angle }) {
   const M = '#e5a218', D = '#bd7d0c', L = '#f6c04a', ST = '#fff0c4', NV = '#24407a', CR = '#fff6e4'; c.fillStyle = CR; c.fillRect(0, 0, w, 512); c.fillStyle = NV;
   for (let y = 1.075; y > .72; y -= .044) c.fillRect(0, topY(y), w, topY(y - .021) - topY(y)); c.fillStyle = CR; c.fillRect(0, 512, 512, 512); c.fillStyle = NV; for (let y = 1.06; y > .88; y -= .044) c.fillRect(0, slY(y), 512, slY(y - .021) - slY(y)); c.fillStyle = CR; c.fillRect(0, slY(.900), 512, 200);
   sw(NV, '#fff1c9', D, '#c98a1c', M);
-  const F = (x, y) => 512 + Math.sign(x) * angle(y, abs(x)), B = (x, y) => { const q = 1024 - angle(y, abs(x)); return x > 0 ? q : 1024 - q; }; // canvas x on her front and back
+  const F = (x, y) => 512 + Math.sign(x) * angle(y, abs(x)), B = (x, y) => { const q = 1024 - angle(y, abs(x)); return x > 0 ? q : 1024 - q; }; // canvas x on the front and back
   const line = (P, col, lw, dash) => { c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash ? [12, 8] : []); c.beginPath(); P.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.stroke(); c.setLineDash([]); };
   const patch = (P) => { c.fillStyle = M; c.beginPath(); P.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.closePath(); c.fill(); };
   for (const s of [1, -1]) { // straps: up from the bib, over the shoulder, crossed on the back
@@ -153,27 +168,34 @@ function paintCorn(c, w, { sw, rnd }) {
 const BOAT = (c) => { c.beginPath(); c.moveTo(.03, -.02); c.lineTo(.03, -.80); c.quadraticCurveTo(.36, -.42, .46, -.02); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-.04, -.02); c.lineTo(-.04, -.66); c.quadraticCurveTo(-.22, -.34, -.34, -.02); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-.44, .06); c.lineTo(.54, .06); c.quadraticCurveTo(.44, .25, .30, .25); c.lineTo(-.24, .25); c.quadraticCurveTo(-.38, .22, -.44, .06); c.fill(); };
 const PALM = (c) => { c.lineWidth = .085; c.beginPath(); c.moveTo(.06, .24); c.quadraticCurveTo(-.06, -.1, .02, -.42); c.stroke(); c.lineWidth = .075; for (const [x, y, k] of [[-.40, -.22, -.55], [-.34, -.52, -.68], [.02, -.78, -.7], [.40, -.54, -.70], [.44, -.22, -.55]]) { c.beginPath(); c.moveTo(.02, -.42); c.quadraticCurveTo(x * .6, k, x, y); c.stroke(); } c.beginPath(); c.ellipse(.05, .26, .32, .065, 0, 0, 7); c.fill(); };
 const GULL = (c) => { c.lineWidth = .1; c.beginPath(); c.moveTo(-.42, -.02); c.quadraticCurveTo(-.2, -.3, 0, .04); c.quadraticCurveTo(.2, -.3, .42, -.02); c.stroke(); };
-export function outfitTex(id) {
+/** Light cotton shorts for the printed shirt */
+function paintCotton(c, w) {
+  const A = '#f3e3bd', D = '#b99a5e'; c.fillStyle = A; c.fillRect(0, 0, w, 1024); for (let k = 0; k < 2600; k++) { c.strokeStyle = k % 2 ? 'rgba(255,255,255,.28)' : 'rgba(170,135,70,.13)'; c.lineWidth = 1.6; const x = (k * 97.3) % w, y = (k * 61.7) % 1024; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 3, y + 13); c.stroke(); }
+  c.strokeStyle = D; c.lineWidth = 5; const line = (...P) => { c.beginPath(); P.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.stroke(); }; line([0, 74], [w, 74]); for (const x of [2, 512, 1022]) line([x, 74], [x, 512]); for (const x of [256, 768]) { line([x, 74], [x, 512]); line([x, 512], [x, 1024]); }
+  for (const m of [1, -1]) { line([512 + m * 135, 80], [512 + m * 245, 236]); c.strokeRect(512 + m * 382 - 60, 120, 120, 8); } c.fillStyle = '#e6d0a0'; c.fillRect(0, 880, w, 144); line([0, 878], [w, 878]);
+}
+export function outfitTex(id, male = false) {
   const tex = canvasTex(1024, 2048, (c, w) => {
     const rnd = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), sw = (...h) => h.forEach((x, k) => { c.fillStyle = x; c.fillRect(512 + 64 * k, 512, 64, 256); });
     c.lineCap = c.lineJoin = 'round';
     /** draw at (x, y in units) in a band that starts at canvas y0; sx, sy = pixels in a unit */
     const at = (x, y, y0, sx, sy, size, turn, f) => { for (const o of [-1024, 0, 1024]) { c.save(); c.translate(x * sx + o, y0 + y * sy); c.scale(sx, sy); c.rotate(turn); c.scale(size, size); f(c); c.restore(); } };
     const clip = (x, y, a, b, f) => { c.save(); c.beginPath(); c.rect(x, y, a, b); c.clip(); f(); c.restore(); };
-    /** bare skin: a hole, the material fills it with the colour of her skin */
+    /** bare skin: a hole, the material fills it with the colour of the skin */
     const bare = (f) => { c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; f(); c.fill(); c.restore(); };
-    /** the part of the top outside of |x| = half(y) is skin: her shoulders */
+    /** the part of the top outside of |x| = half(y) is skin: the shoulders */
     const angle = (y, x) => Math.asin(min(1, (x / teeAt(y, 1)) ** 1.05)) / TAU * 1024;
     if (id === 'beans') { let g = c.createLinearGradient(0, topY(.8), 0, topY(.745)); g.addColorStop(0, '#28386f'); g.addColorStop(1, '#1f2d5f'); c.fillStyle = g; c.fillRect(0, 0, w, 512); c.fillStyle = '#28386f'; c.fillRect(0, 512, 512, 512); c.fillStyle = '#1c2958'; c.fillRect(0, slY(.910), 512, 300); sw('#172350'); }
     if (id === 'tiger') {
       const OR = '#f0761f', BK = '#17100f'; c.fillStyle = OR; c.fillRect(0, 0, w, 512); sw(BK);
       const stripe = (L, T) => { const n = 9, top = [], bot = []; for (let i = 0; i <= n; i++) { const t = i / n, q = T * sin(PI * t) ** .6, m = .010 * sin(t * 7 + L * 90); top.push([(t - .5) * L, m - q * (.55 + .5 * rnd())]); bot.unshift([(t - .5) * L, m + q * (.55 + .5 * rnd())]); } return (c) => { c.beginPath(); [...top, ...bot].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); }; };
       c.fillStyle = BK; clip(0, 0, w, 512, () => { for (let r = 0; r < 6; r++) for (let k = 0; k < 4; k++) { const x = (k + (r % 2) * .5 + (rnd() - .5) * .2) * .225, y = .02 + r * .063, d = rnd(); at(x, y + (rnd() - .5) * .012, 0, 1138, 1463, 1, (x % .9 < .45 ? .26 : -.26) + (rnd() - .5) * .16, stripe(.21 + .06 * d, .0185 + .005 * d)); } });
+      if (male) clip(0, 512, 512, 256, () => { c.fillStyle = OR; c.fillRect(0, 512, 512, 256); c.fillStyle = BK; for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) { const x = (k + (r % 2) * .5 + (rnd() - .5) * .2) * .14, d = rnd(); at(x, .012 + r * .045, 512, 1220, 1305, 1, (k % 2 ? .22 : -.22) + (rnd() - .5) * .16, stripe(.13 + .03 * d, .016)); } c.fillRect(0, slY(.900), 512, 200); });
       const half = (y) => (y < .95 ? 1 : y < .99 ? lerp(.168, .118, ((y - .95) / .04) ** .6) : lerp(.118, .078, ((y - .99) / .1) ** .8)); c.strokeStyle = BK; c.lineWidth = 13;
-      for (const m of [1, -1]) { const X = (u) => 512 + m * u, ys = Array.from({ length: 29 }, (_, i) => .948 + i * .0052), F = ys.map((y) => [X(angle(y, half(y))), topY(y)]), Bk = ys.map((y) => [X(512 - angle(y, half(y))), topY(y)]);
+      if (!male) for (const m of [1, -1]) { const X = (u) => 512 + m * u, ys = Array.from({ length: 29 }, (_, i) => .948 + i * .0052), F = ys.map((y) => [X(angle(y, half(y))), topY(y)]), Bk = ys.map((y) => [X(512 - angle(y, half(y))), topY(y)]);
         bare(() => { c.beginPath(); [...F, ...Bk.slice().reverse()].forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.closePath(); }); for (const L of [F, Bk]) { c.beginPath(); L.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.stroke(); }
         c.fillStyle = BK; c.fillRect(m > 0 ? X(90) : X(422), topY(1.072), 332, topY(1.054) - topY(1.072)); } // the strap over the shoulder
-      bare(() => { c.beginPath(); c.rect(576, 512, 64, 256); }); c.fillStyle = BK; c.fillRect(0, 0, w, topY(1.076)); c.fillRect(0, topY(.752), w, 40);
+      if (!male) bare(() => { c.beginPath(); c.rect(576, 512, 64, 256); }); c.fillStyle = BK; c.fillRect(0, 0, w, topY(1.076)); c.fillRect(0, topY(.752), w, 40);
     }
     if (id === 'sail') {
       const BL = '#1f50d8', DK = '#173fb4', WH = '#ffffff'; c.fillStyle = BL; c.fillRect(0, 0, w, 2048); sw(DK, DK, '#1a2450', '#163791', '#14318f');
@@ -182,18 +204,19 @@ export function outfitTex(id) {
       const print = (x0, y0, W, HH, sx, sy, cell, n) => clip(x0, y0, W, HH, () => { const rows = Math.ceil(HH / sy / cell); for (let r = 0; r <= rows; r++) for (let k = 0; k < n; k++) { const f = kinds[(k + r * 2) % 4], x = (k + (r % 2) * .5) * (W / sx / n), y = (r + .55) * cell; at(x, y, y0, sx, sy, cell * (f === GULL ? .62 : 1), (f === BOAT ? .14 : .05) * (r % 2 ? 1 : -1), f); } });
       // folds first, then the print on them
       for (let k = 0; k < 9; k++) { const x = (k + .5) / 9 * 1024; const g = c.createLinearGradient(x - 40, 0, x + 40, 0); g.addColorStop(0, 'rgba(14,38,130,0)'); g.addColorStop(.5, 'rgba(14,38,130,.5)'); g.addColorStop(1, 'rgba(14,38,130,0)'); c.fillStyle = g; c.fillRect(x - 40, 1060, 80, 480); } c.fillStyle = WH;
-      print(0, 0, 1024, 512, 1138, 1463, .082, 12); print(0, 512, 512, slY(.912) - 512, 1220, 1305, .078, 6); print(0, 1024, 1024, skY(.366) - 1024, 760, 1200, .108, 12);
+      print(0, 0, 1024, 512, 1138, 1463, .082, 12); print(0, 512, 512, slY(.912) - 512, 1220, 1305, .078, 6); if (!male) print(0, 1024, 1024, skY(.366) - 1024, 760, 1200, .108, 12);
       c.fillStyle = DK; c.fillRect(0, skY(.363), w, 60); c.strokeStyle = 'rgba(233,240,255,.75)'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, skY(.366)); c.lineTo(w, skY(.366)); c.stroke();
       // open neck, button row
       c.fillStyle = BL; c.fillRect(490, 0, 44, 512); c.fillRect(492, 1024, 40, skY(.366) - 1024); c.strokeStyle = 'rgba(14,34,110,.8)'; c.lineWidth = 4; for (const x of [490, 534]) { c.beginPath(); c.moveTo(x, topY(1.04)); c.lineTo(x, 512); c.moveTo(x, 1024); c.lineTo(x, skY(.366)); c.stroke(); }
       c.fillStyle = WH; for (let y = 1.015; y > .79; y -= .05) { c.beginPath(); c.ellipse(512, topY(y), 9, 11, 0, 0, 7); c.fill(); } for (let y = .7; y > .4; y -= .07) { c.beginPath(); c.ellipse(512, skY(y), 8, 11, 0, 0, 7); c.fill(); }
+      if (male) { c.save(); c.translate(0, 1024); c.setLineDash([]); paintCotton(c, w); c.restore(); }
       bare(() => { c.beginPath(); c.moveTo(512 - angle(1.086, .04), 0); c.lineTo(512, topY(1.036)); c.lineTo(512 + angle(1.086, .04), 0); });
     } else if (id === 'overalls') paintOveralls(c, w, { sw, clip, angle }); else if (id === 'corn') paintCorn(c, w, { sw, rnd });
     else { c.save(); c.translate(0, 1024); paintDenim(c, w); if (id === 'tiger') { c.fillStyle = 'rgba(226,238,250,.42)'; c.fillRect(0, 0, w, 1024); } c.restore(); }
   }); tex.premultiplyAlpha = true; return tex;
 }
 
-/** The skirt: each column is pushed out by the legs, pulled by gravity, wind and her own moves, and hangs from the hinge below. */
+/** The skirt: each column is pushed out by the legs, pulled by gravity, wind and body moves, and hangs from the hinge below. */
 export function createSkirt(B) {
   const a = new Float32Array(NC).fill(SK0), va = new Float32Array(NC), b = new Float32Array(NC).fill(SK0), vb = new Float32Array(NC), show = new Float32Array(NC), D = SKA.map((q) => [sin(q), cos(q)]), AX = SKA.map((q) => V(-cos(q), 0, sin(q))), P = Array.from({ length: 12 }, () => V()), RAD = [.112, .116, .112, .08, .07, .066], W = .742 - .68;
   /** least angle that lets a column at (o, y) clear a ball */

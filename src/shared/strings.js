@@ -44,7 +44,7 @@ const RAW = {
   worldClear: ['המטבח נקי. יחסית.', 'רחוב המאפיות עבר לאורז.', ''],
   tips: ['פיתה מעופפת? {תתכופפי. או תצליפי|תתכופף. או תצליף}.', 'לא מצליפים בבורקס. מכבדים ועוקפים.', 'תו ירוק עם ✓ זה בטוח. תו עם ~ זה הוא, עם שפם.', 'ספגטי תלוי מהתקרה? להתגלגל מתחת.', 'רצף מצליפות ממלא ניקוד מהר יותר.'],
   win: { t: 'זרקת אותו. סופית.', s: 'הוא עבר לגור עם מישהי שאוהבת כריכים.', end: '{n} {חיה|חי} באושר, באורז ובתירס.', last: ['היי', '{ערה|ער}?', 'ההודעה לא נמסרה'] },
-  outfits: { beans: 'שעועית קלאסית', tiger: '{טיגריסה|טיגריס} בכרם', sail: 'שמלת המפרשיות', overalls: 'אוברול חרדל', corn: 'תחפושת תירס' },
+  outfits: { beans: 'שעועית קלאסית', tiger: '{טיגריסה|טיגריס} בכרם', sail: '{שמלת|חולצת} המפרשיות', overalls: 'אוברול חרדל', corn: 'תחפושת תירס' },
   outfitTitle: 'מה לובשים היום?',
   // the phone between worlds and after losing: all he sent, read at leisure
   phone: { title: 'הודעות שלא נקראו', block: 'לחסום אותו (שוב)', typing: 'מקליד...', blocked: 'חסמת את איש הקשר. הוא כבר פתח מספר חדש.',
@@ -58,10 +58,13 @@ const RAW = {
     beer: ['בירה צ׳רלי', '״אני בכלל שעורה, {אחותי|אחי}״', 'לעקוף או להצליף'], burekas: ['הבורקס של דודה ז׳קלין', '״מה זה לא {אוכלת? תטעמי|אוכל? תטעם}!״', 'רק לעקוף. עליה לא מצליפים.'], soy: ['נינג׳ה סויה', 'סויה, הוא אמר. חיטה, כתוב מאחור.', 'לעקוף או להצליף'],
     spaghetti: ['וילון ספגטי', 'מישהו פה לא סינן.', 'להתגלגל מתחת'], waiter: ['גריסיני המלצר', '״בלי גלוטן? בטח. רק קצת קמח.״', 'רק לעקוף'], cake: ['עוגת החתונה', 'שלוש קומות של רגשות. ושל חיטה.', 'לעקוף, או להצליף פעמיים'],
   },
+  // the first visit: who is playing. The first step comes before we know the form of address, so it speaks to nobody in particular.
+  start: { title: 'מי בורח מהגלוטן?', lead: 'הוא כבר בדרך. צריך להזדהות מהר.', name: 'שם', address: 'איך לפנות?', go: 'קדימה', how: '{n}, איך {את נראית|אתה נראה}?', back: 'חזרה', ok: 'זה אני!',
+    random: 'הפתעה', randomSub: 'שלוש דמויות לבחירה, ואפשר עוד ועוד', more: 'עוד שלוש', which: 'מי מהן {את|אתה}?', build: 'לבנות דמות', buildSub: 'אף, גבות, בגדים. הכול.', photo: 'לפי תמונה', photoSub: 'סלפי אחד, והמשחק מצייר' },
   // the character editor
-  editor: { open: 'לשנות דמות', title: 'מי בורח מהגלוטן?', name: 'שם', address: 'איך לפנות {אלייך|אליך}?', f: 'את', m: 'אתה', done: 'זה אני!', reset: 'לחזור לשני', dice: 'הפתעה',
+  editor: { open: 'לשנות דמות', title: 'מי בורח מהגלוטן?', name: 'שם', address: 'איך לפנות {אלייך|אליך}?', f: 'את', m: 'אתה', done: 'זה אני!', reset: 'שחקן חדש', dice: 'הפתעה',
     tabs: { face: 'פנים', hair: 'שיער', extras: 'תוספות', clothes: 'בגדים' },
-    photo: 'לפי תמונה', photoHint: 'סלפי מלפנים, באור טוב. גלוטן לא חייב להופיע.', photoNote: 'התמונה נשלחת ל-Gemini החינמי של גוגל. המשחק לא שומר אותה, אבל גוגל עשויה לשמור אותה, ואנשים שם עשויים לראות אותה. להעלות רק תמונה שלך, ורק מגיל 18.', photoGo: '{בחרי|בחר} תמונה', photoWait: ['סופרים גבות...', 'מודדים חיוך...', 'מחפשים פירורים בסנטר...'], photoDone: 'יצא דומה? אפשר לתקן ידנית.',
+    photo: 'לפי תמונה', photoHint: 'סלפי מלפנים, באור טוב. גלוטן לא חייב להופיע.', photoNote: 'התמונה נשלחת ל-Gemini החינמי של גוגל. המשחק לא שומר אותה, אבל גוגל עשויה לשמור אותה, ואנשים שם עשויים לראות אותה. להעלות רק תמונה שלך, ורק מגיל 18. בתמונה קבוצתית: רק אם כולם מסכימים.', photoWho: 'יש פה כמה אנשים. מי מהם {את|אתה}?', photoOther: 'תמונה אחרת', photoGo: '{בחרי|בחר} תמונה', photoWait: ['סופרים גבות...', 'מודדים חיוך...', 'מחפשים פירורים בסנטר...'], photoDone: 'יצא דומה? אפשר לתקן ידנית.',
     photoNoFace: 'לא מצאנו פנים בתמונה. אולי זאת פיתה?', photoFail: 'הניתוח לא הצליח כרגע. אפשר לבחור ידנית.', photoBusy: 'יותר מדי סלפים היום. {נסי|נסה} מחר, או לבחור ידנית.',
     labels: { skin: 'גוון עור', faceWidth: 'רוחב פנים', jaw: 'לסת', eyeColor: 'צבע עיניים', eyeSize: 'גודל עיניים', eyeTilt: 'זווית עיניים', browThick: 'עובי גבות', browArch: 'קשת גבות', noseLength: 'אורך אף', noseWidth: 'רוחב אף', mouthWidth: 'חיוך', freckles: 'נמשים', mark: 'נקודת חן', hair: 'תסרוקת', hairColor: 'צבע שיער', wave: 'גלים', beard: 'זקן', glasses: 'משקפיים', glassesColor: 'צבע מסגרת', ears: 'עגילים', hat: 'כיסוי ראש' },
     names: { bun: 'גולגול', ponytail: 'קוקו', long: 'ארוך', bob: 'קארה', short: 'קצר', curly: 'תלתלים', afro: 'אפרו', buzz: 'מכונה', bald: 'קירח', none: 'בלי', stubble: 'זיפים', moustache: 'שפם', goatee: 'זקן צרפתי', full: 'זקן מלא', round: 'עגולים', square: 'מרובעים', cat: 'חתול', studs: 'צמודים', hoops: 'חישוקים', kippah: 'כיפה', scarf: 'מטפחת', cap: 'כובע', hijab: 'חיג׳אב', left: 'שמאל', right: 'ימין' } },
@@ -73,5 +76,5 @@ const deep = (x, n, m) => (typeof x === 'string' ? fill(x, n, m) : Array.isArray
 /** The copy, filled in for the current player. The object stays the same one; its fields are replaced by setPlayer(). */
 export const S = {};
 export function setPlayer({ name, g }) { Object.assign(S, deep(RAW, name, g === 'm')); return S; }
-setPlayer({ name: 'שני', g: 'f' });
+setPlayer({ name: 'הצליאקית', g: 'f' });
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];

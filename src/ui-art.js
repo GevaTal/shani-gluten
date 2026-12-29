@@ -40,7 +40,7 @@ const dim = (a, k) => hex(rgb(a).map((v, i) => v * (Array.isArray(k) ? k[i] : k)
 const light = (a) => { const [r, g, b] = rgb(a); return (r * 0.3 + g * 0.59 + b * 0.11) / 255; };
 
 // ---------------------------------------------------------------- the hero's head, from player.look. Centred on 0,0; about 120 units wide.
-// Every number is set so that SHANI gives the drawing the game was made with.
+// Every number is set so that MODEL gives the drawing the game was made with.
 const TALL = ['short', 'curly', 'afro', 'buzz', 'bald']; // the forehead shows: the skull is drawn up to its top
 const LOOSE = ['long', 'bob', 'ponytail']; // this hair hangs behind the body
 const blob = (list, fill, ink = 5) => list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + ink / 2}" fill="${C.ink}"/>`).join('') + list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r - ink / 2}" fill="${fill}"/>`).join('');
@@ -101,15 +101,17 @@ function glassesArt(look) {
   const lens = { round: (s) => { const x = 23 * s; return `M${x - 19},3 a19,19 0 1 0 38,0 a19,19 0 1 0 -38,0Z`; }, square: (s) => { const x = 24 * s; return `M${x - 20},-12 H${x + 20} Q${x + 21},14 ${x + 14},19 H${x - 14} Q${x - 21},14 ${x - 20},-12Z`; }, cat: (s) => `M${4 * s},-5 Q${22 * s},-14 ${50 * s},-21 Q${48 * s},17 ${24 * s},19 Q${6 * s},17 ${4 * s},-5Z` }[look.glasses];
   return [-1, 1].map((s) => `<path d="${lens(s)}" fill="#dff4ff" opacity=".22"/>`).join('') + two(`M${look.glasses === 'cat' ? '-4,-4 Q0,-8 4,-4' : '-4,0 Q0,-5 4,0'} M-44,-3 L-53,2 M44,-3 L53,2`) + two(lens(-1)) + two(lens(1)) + line('M-32,-4 l7,-6 M14,-4 l7,-6', '#fff', 3);
 }
-/** mood: smug laugh brave dazed. `back` false: the hair behind the shoulders was drawn already. */
-export function heroHead(look, mood = 'smug', back = true) {
-  const t = tones(look), wide = 0.86 + 0.28 * look.faceWidth, j = look.jaw - 0.4, hairy = !['none', 'stubble'].includes(look.beard), outer = (body) => (body ? `<g transform="scale(${wide} 1)">${body}</g>` : '');
+/** mood: smug laugh brave dazed. `back` false: the hair behind the shoulders was drawn already. g 'm': stronger jaw and brows, no lashes, no lip colour. */
+export function heroHead(look, mood = 'smug', back = true, g = 'f') {
+  const man = g === 'm'; if (man) look = { ...look, jaw: Math.min(1.15, look.jaw + 0.4), browThick: look.browThick * 0.8 + 0.42, browArch: look.browArch * 0.5 };
+  const t = tones(look); if (man) Object.assign(t, { lips: mix(look.skin, '#a0403c', 0.14), lipInk: dim(look.skin, light(look.skin) < 0.5 ? 0.42 : [0.52, 0.4, 0.36]) });
+  const wide = 0.86 + 0.28 * look.faceWidth, j = look.jaw - 0.4, hairy = !['none', 'stubble'].includes(look.beard), outer = (body) => (body ? `<g transform="scale(${wide} 1)">${body}</g>` : '');
   const eye = (x, out) => { // out: which side the outer corner is on
     let art;
     if (mood === 'laugh') art = line(`M${x - 13},5 Q${x},-8 ${x + 13},5`, C.ink, 5.5);
     else if (mood === 'dazed') art = line(`M${x},3 q5,-5 7,1 q-1,9 -10,7 q-9,-6 -3,-15 q10,-8 18,2`, C.ink, 4);
     else { const top = mood === 'brave' ? -9 : -11, lid = `M${x - out * 13},5 Q${x + out * 2},${top} ${x + out * 15},-1`, see = x + (mood === 'smug' ? -2 : 0);
-      art = clipped(`${lid} Q${x + out * 3},14 ${x - out * 13},5Z`, `<rect x="${x - 20}" y="-20" width="40" height="40" fill="#fff"/>` + oval(see, 2.5, 7.8, 7.8, look.eyeColor, 0) + oval(see, 2.5, 4, 4, '#0c0809', 0)) + oval(see - 3, 0, 2.3, 2.3, '#fff', 0) + line(lid, C.ink, 5) + line(`M${x + out * 10},-3 l${out * 2},-3 M${x + out * 14},-1.500 l${out * 3},-2.500`, C.ink, 2); }
+      art = clipped(`${lid} Q${x + out * 3},14 ${x - out * 13},5Z`, `<rect x="${x - 20}" y="-20" width="40" height="40" fill="#fff"/>` + oval(see, 2.5, 7.8, 7.8, look.eyeColor, 0) + oval(see, 2.5, 4, 4, '#0c0809', 0)) + oval(see - 3, 0, 2.3, 2.3, '#fff', 0) + line(lid, C.ink, man ? 4.2 : 5) + (man ? '' : line(`M${x + out * 10},-3 l${out * 2},-3 M${x + out * 14},-1.500 l${out * 3},-2.500`, C.ink, 2)); }
     return `<g transform="translate(${x} 2) rotate(${((0.5 - look.eyeTilt) * 30 * out).toFixed(2)}) scale(${(0.74 + 0.52 * look.eyeSize).toFixed(3)}) translate(${-x} -2)">${art}</g>`;
   };
   const mouth = {
@@ -121,13 +123,13 @@ export function heroHead(look, mood = 'smug', back = true) {
   const arch = look.browArch - 0.35, up = (y) => (y - arch * 11).toFixed(1), brow = (a, b, bx, qx, qy, cx, cy) => `M${a},${(b - arch * 5).toFixed(1)} L${bx[0]},${up(bx[1])} Q${qx},${up(qy)} ${cx},${cy}`;
   const brows = { smug: brow(-10, -15, [-28, -18], -36, -19, -42, -11) + ' ' + brow(11, -18, [28, -24], 37, -25, 43, -15), laugh: brow(-10, -18, [-28, -22], -36, -23, -42, -15) + ' ' + brow(10, -18, [28, -22], 36, -23, 42, -15), brave: brow(-10, -11, [-28, -17], -36, -19, -42, -11) + ' ' + brow(10, -11, [28, -18], 37, -20, 43, -11), dazed: brow(-10, -21, [-28, -18], -36, -16, -42, -9) + ' ' + brow(10, -21, [28, -18], 36, -16, 42, -9) }[mood];
   const a = 42 + j * 13, b = 31 + j * 19, c = 55 + j * 5, top = TALL.includes(look.hair) || look.hat === 'scarf' || look.hat === 'cap' ? -92 : -58;
-  const face = `M-49,-20 C-54,8 ${-c},34 ${-a},53 C${-b},69 -14,76 0,76 C14,76 ${b},69 ${a},53 C${c},34 54,8 49,-20 C${top < -60 ? 52 : 44},${top} ${top < -60 ? -52 : -44},${top} -49,-20Z`;
+  const face = `M-49,-20 C-54,8 ${-c},34 ${-a},53 ${man ? `C${-b},72 -19,80 0,80 C19,80 ${b},72` : `C${-b},69 -14,76 0,76 C14,76 ${b},69`} ${a},53 C${c},34 54,8 49,-20 C${top < -60 ? 52 : 44},${top} ${top < -60 ? -52 : -44},${top} -49,-20Z`;
   const ring = (x) => (look.ears === 'hoops' ? `<ellipse cx="${x}" cy="35" rx="7.500" ry="10" fill="none" stroke="${C.ink}" stroke-width="7.500"/><ellipse cx="${x}" cy="35" rx="7.500" ry="10" fill="none" stroke="#ffc23c" stroke-width="3.500"/>` : look.ears === 'studs' ? oval(x * 0.95, 27, 5, 5, '#ffe37a', 3) + oval(x * 0.95 - 1.3, 25.6, 1.4, 1.4, '#fff', 0) : '');
   const ny = look.noseLength < 0.7 ? (look.noseLength - 0.7) * 20 : (look.noseLength - 0.7) * 8, nw = 0.62 + 0.76 * look.noseWidth, mw = 0.64 + 0.48 * look.mouthWidth, drop = hairy ? 5 : 0;
   const freckles = look.freckles > 0.04 ? [[-36, 20], [-27, 25], [-19, 19], [-31, 30], [28, 20], [36, 26], [20, 24], [31, 31], [-12, 23], [15, 18], [-40, 27], [41, 21], [-23, 32], [24, 32], [-4, 14], [5, 12]].slice(0, Math.ceil(4 + look.freckles * 12)).map(([x, y]) => oval(x, y, 1.6 + look.freckles, 1.4 + look.freckles, light(t.skin) < 0.5 ? dim(t.skin, 0.5) : '#b0663c', 0, `opacity="${(0.5 + look.freckles * 0.4).toFixed(2)}"`)).join('') : '';
   const ears = look.hat === 'hijab' ? '' : oval(-52, 14, 8, 13, t.skin, 4.5) + oval(52, 14, 8, 13, t.skin, 4.5) + ring(-58) + ring(58);
   return (back ? hairBack(look) : '') + outer(hairTop(look, t) + ears + shape(face, t.skin) + `<path d="M47,-16 C52,8 ${c - 3},34 ${a - 2},52 C${b - 1},67 14,73 3,73 C29,60 44,34 42,-10Z" fill="${t.shade}" opacity=".6"/>` + (top < -60 && look.hair === 'bald' && !hatArt(look, t) ? line('M-26,-58 Q-14,-68 2,-69', '#fff', 5, 'opacity=".7"') : ''))
-    + oval(-31, 27, 12, 9, '#f07c68', 0, 'opacity=".32"') + oval(32, 27, 12, 9, '#f07c68', 0, 'opacity=".32"') + freckles
+    + oval(-31, 27, 12, 9, '#f07c68', 0, `opacity="${man ? '.09' : '.32'}"`) + oval(32, 27, 12, 9, '#f07c68', 0, `opacity="${man ? '.09' : '.32'}"`) + freckles
     + outer(beardArt(look, t, face) + hairFront(look, t)) + outer(look.hat === 'hijab' ? hatArt(look, t) : '')
     + line(brows, t.brow, 3 + 6 * look.browThick) + eye(-23, -1) + eye(23, 1)
     + `<g transform="translate(1 0) scale(${nw.toFixed(3)} 1) translate(-1 0)">` + line(`M7,3 Q8,18 11,${26 + ny}`, t.shade, 4) + line(`M-10,${30 + ny} q-2,6 4,6 Q1,${41 + ny} 8,${36 + ny} q6,0 4,-6`, C.ink, 3.2) + '</g>'
@@ -144,12 +146,13 @@ const WEAR = {
   overalls: { top: '#fff6e0', sleeve: '#fff6e0', stripe: '#28386f', leg: '#e3a21c', long: true, print: () => [-8, 8, 24, 40, 56, 72, 88, 104].map((y) => `<path d="M-70,${y} H70 V${y + 7} H-70Z" fill="#28386f"/>`).join(''), over: () => shape('M-21,30 H21 L27,64 H60 V140 H-60 V64 H-27Z', '#e3a21c', 4) + line('M-24,-4 L-17,34 M24,-4 L17,34', C.ink, 13) + line('M-24,-4 L-17,34 M24,-4 L17,34', '#e3a21c', 7) + oval(-17, 36, 4, 4, '#fff3b0', 2.5) + oval(17, 36, 4, 4, '#fff3b0', 2.5) + line('M-11,46 H11 V58 Q0,64 -11,58Z', '#a86f0c', 2.6) },
   corn: { top: C.corn, sleeve: '#4aa63a', leg: '#4aa63a', smooth: true, skirt: true, print: () => kernels, collar: () => [-66, -34, 0, 34, 66].map((r) => at(0, 2, shape('M-9,0 C-14,16 -8,32 0,42 C8,32 14,16 9,0Z', r % 68 ? C.bean : '#4aa63a', 3.5) + line('M0,6 V32', C.beanDark, 2), 1, r * -1)).join('') },
 };
-/** Everything the drawings need from the player. */
+const MAN_WEAR = { tiger: { sleeve: '#ff8a1c', stripe: '#1b1020' }, sail: { leg: '#eadfc4', skirt: false }, corn: { skirt: false } }; // the dress is a shirt with shorts, the top is a t-shirt
+/** Everything the drawings need from the player. `man`: broad shoulders, a straight waist, a thicker neck. */
 export function createHero(player) {
-  const look = player.look, wear = WEAR[player.outfit] ?? WEAR.beans, skin = look.skin;
+  const look = player.look, man = player.g === 'm', wear = { ...(WEAR[player.outfit] ?? WEAR.beans), ...(man && MAN_WEAR[player.outfit]) }, skin = look.skin;
   const foot = shape('M-10,-9 H8 Q15,1 30,5 Q37,11 31,16 H-9 Q-15,5 -10,-9Z', skin, 5) + line('M23,15 v-5 M29,14 v-4', C.ink, 2.5);
   return {
-    skin, head: (mood, back) => heroHead(look, mood, back), back: () => hairBack(look),
+    skin, man, head: (mood, back) => heroHead(look, mood, back, player.g), back: () => hairBack(look),
     torso: (d, w, x, y, k) => shape(d, wear.top, w) + (wear.print ? clipped(d, at(x, y, wear.print() + (wear.over?.() ?? ''), k)) + line(d, C.ink, w) : ''),
     collar: (x, y, k) => (wear.collar ? at(x, y, wear.collar(), k) : ''),
     sleeve: (d, w) => (wear.sleeve ? limb(d, wear.sleeve, w) + (wear.stripe ? line(d, wear.stripe, w, `stroke-dasharray="6 9"`).replace('stroke-linecap="round"', 'stroke-linecap="butt"') : '') : limb(d, skin, w * 0.78)),
@@ -183,7 +186,12 @@ const OUTFIT_ART = {
   corn: () => { const cob = 'M60,22 C88,22 92,60 86,96 Q80,124 60,125 Q40,124 34,96 C28,60 32,22 60,22Z';
     return shape('M36,42 L14,58 L22,74 L40,60Z', '#4aa63a', 5) + shape('M84,42 L106,58 L98,74 L80,60Z', '#4aa63a', 5) + shape(cob, C.corn, 5) + clipped(cob, at(60, 24, kernels, 0.92)) + line(cob, C.ink, 5) + shape('M36,100 C22,92 22,70 28,58 C38,74 44,96 50,122 C44,122 38,112 36,100Z', C.bean, 4) + shape('M84,100 C98,92 98,70 92,58 C82,74 76,96 70,122 C76,122 82,112 84,100Z', C.bean, 4) + [-58, -20, 20, 58].map((r) => at(60, 25, shape('M-7,0 C-10,12 -6,20 0,27 C6,20 10,12 7,0Z', r % 40 ? '#4aa63a' : C.bean, 3.5), 1, r)).join(''); },
 };
-export const outfitArt = (id) => svg(120, 130, hanger + OUTFIT_ART[id](), 'outfit-art');
+const SHIRT = 'M42,22 Q60,36 78,22 L106,36 L97,57 L85,51 V86 H35 V51 L23,57 L14,36Z';
+const MAN_ART = {
+  tiger: () => shortsArt('#a9cdf0') + shape(SHIRT, '#ff8a1c', 5) + clipped(SHIRT, at(60, 22, tigerBars, 0.62) + '<path d="M10,40 l20,4 -18,5Z M110,40 l-20,4 18,5Z" fill="#1b1020"/>') + line(SHIRT, C.ink, 5) + line('M43,23 Q60,38 77,23', '#b3540a', 3),
+  sail: () => shortsArt('#eadfc4') + shape(SHIRT, '#2456dd', 5) + clipped(SHIRT, sailboat(46, 56, 0.75) + palm(75, 52, 0.75) + palm(46, 78, 0.7) + sailboat(74, 78, 0.75) + palm(24, 43, 0.5) + sailboat(97, 43, 0.5)) + line('M60,34 V86', '#163a9e', 2.5) + [46, 59, 72].map((y) => oval(60, y, 2.6, 2.6, '#fff', 0)).join('') + shape('M42,21 L60,34 L49,43 L35,25Z', '#4a78f2', 4) + shape('M78,21 L60,34 L71,43 L85,25Z', '#4a78f2', 4) + line(SHIRT, C.ink, 5),
+};
+export const outfitArt = (id, g) => svg(120, 130, hanger + ((g === 'm' && MAN_ART[id]) || OUTFIT_ART[id])(), 'outfit-art');
 
 // ---------------------------------------------------------------- the logo: hand-drawn letters built from thick strokes
 const GLYPH = {
@@ -213,20 +221,19 @@ function layWord(word, gap) {
   for (const g of HEB.test(word) ? spell(order.join('')) : spell([...word.normalize('NFC')].reverse().join(''))) { x -= g.w; out.push({ g, x }); x -= gap; } return out;
 }
 const FACE = 'font-family="Karantina, Rubik, sans-serif" font-weight="700"';
+/** Without a name: only "against the gluten". */
 export function logo(S, name) {
   const strokes = (list, w, color, dripW = 0, more = '') => `<g ${more}>` + list.map(({ g, x }, i) => `<g transform="translate(${x} 0)"><g class="wob" style="--i:${i}">${g.type ? `<text x="${g.w / 2}" y="90" text-anchor="middle" ${FACE} font-size="128" fill="${color}" stroke="${color}" stroke-width="${Math.max(0, w - 22)}" stroke-linejoin="round">${txt(g.type)}</text>` : g.d.map((d) => line(d, color, w)).join('')}${dripW ? (g.drip ?? []).filter((d) => d[2]).map(([a, b, len], k) => `<g class="drip" style="--i:${i + k}">${line(`M${a},${b} v${len}`, color, dripW)}</g>`).join('') : ''}</g></g>`).join('') + '</g>';
   // Up to about four letters the name stands beside "against". A longer one gets the whole row, and "against" moves down to the left.
-  const word = layWord(name, 27), dough = layWord(S.gluten, 27), wide = -word.at(-1).x, own = name === 'שני', row = wide > 262, fat = HEB.test(name) || row ? 1 : 0.86;
+  const word = layWord(name, 27), dough = layWord(S.gluten, 27), wide = -(word.at(-1)?.x ?? -1), row = wide > 262, fat = HEB.test(name) || row ? 1 : 0.86;
   const k = row ? Math.min(1.12, 560 / wide) : Math.min(1.3, 350 / wide), right = row ? 320 + (wide * k) / 2 + 2 : wide < 216 ? 463 + (wide * k) / 2 : 604, tall = Math.max(k, 0.74), base = row ? 72 - 50 * tall + (/ל/.test(name) ? 12 : 0) : 62;
   const thin = (HEB.test(name) ? 1 : 0.86) * (k < 0.6 ? 0.9 : 1), w = (v) => v * thin;
-  const top = own ? 'translate(604 62) rotate(-4) scale(1.3)' : row ? `translate(${right} ${base + 14}) rotate(-2.500) scale(${k} ${tall})` : `translate(${right} ${base}) rotate(-4) scale(${k})`, low = 'translate(606 234) rotate(1.5) scale(1.26)';
-  const bean = row ? 'M628,64 C644,150 560,176 486,152 C420,130 372,186 306,160 C262,142 226,150 212,172 C204,190 226,200 236,186' : 'M622,34 C560,2 520,70 566,118 C604,158 520,176 486,132 C452,90 430,170 372,150 C330,136 344,70 300,58 C262,50 238,84 262,104 C280,116 296,98 284,88';
-  const [bx, by, bk] = row ? [92, 184, 0.74] : [158, 124, 1], sign = (body) => at(bx, by, body, bk);
-  const front = 'cf' + ++uid;
-  return svg(640, 432, (own ? `<defs><clipPath id="${front}"><rect x="522" y="60" width="62" height="58"/><rect x="455" y="100" width="58" height="80"/><rect x="230" y="30" width="118" height="100"/></clipPath></defs>` : '')
-    // sticker backing with its hard shadow, then letters
-    + ['shadow', 'paper'].map((s) => { const c = s === 'paper' ? '#fff' : C.ink; return `<g ${s === 'shadow' ? 'transform="translate(-7 9)"' : ''}><g transform="${top}">${strokes(word, w(56), c)}</g><g transform="${low}">${strokes(dough, 58, c, 34)}</g>${line(bean, c, 40)}${sign(`<polygon points="${burstPoints(0, 0, 14, 92, 72)}" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>`)}</g>`; }).join('')
-    + pod(bean, 17) + `<g transform="${top}">${strokes(word, w(38), C.ink)}${strokes(word, w(27), '#c01f5b')}${strokes(word, w(21), C.pink, 0, 'transform="translate(-1.5 -2.5)"')}${strokes(word.map((l) => (l.g.type ? { g: { w: 0, d: [] }, x: l.x } : l)), 5, '#ffb3cd', 0, 'transform="translate(-6 -7)"')}</g>` + (own ? `<g clip-path="url(#${front})">${pod(bean, 17)}</g>` : '')
+  const top = row ? `translate(${right} ${base + 14}) rotate(-2.500) scale(${k} ${tall})` : `translate(${right} ${base}) rotate(-4) scale(${k})`, low = 'translate(606 234) rotate(1.5) scale(1.26)';
+  const bean = !name ? 'M626,122 C604,36 520,34 502,96 C484,156 430,150 404,112 M236,112 C210,150 156,156 138,96 C120,34 36,36 14,122' : row ? 'M628,64 C644,150 560,176 486,152 C420,130 372,186 306,160 C262,142 226,150 212,172 C204,190 226,200 236,186' : 'M622,34 C560,2 520,70 566,118 C604,158 520,176 486,132 C452,90 430,170 372,150 C330,136 344,70 300,58 C262,50 238,84 262,104 C280,116 296,98 284,88';
+  const [bx, by, bk] = !name ? [320, 96, 1.16] : row ? [92, 184, 0.74] : [158, 124, 1], sign = (body) => at(bx, by, body, bk);
+  return svg(640, 432, // sticker backing with its hard shadow, then letters
+    ['shadow', 'paper'].map((s) => { const c = s === 'paper' ? '#fff' : C.ink; return `<g ${s === 'shadow' ? 'transform="translate(-7 9)"' : ''}><g transform="${top}">${strokes(word, w(56), c)}</g><g transform="${low}">${strokes(dough, 58, c, 34)}</g>${line(bean, c, 40)}${sign(`<polygon points="${burstPoints(0, 0, 14, 92, 72)}" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>`)}</g>`; }).join('')
+    + pod(bean, 17) + `<g transform="${top}">${strokes(word, w(38), C.ink)}${strokes(word, w(27), '#c01f5b')}${strokes(word, w(21), C.pink, 0, 'transform="translate(-1.5 -2.5)"')}${strokes(word.map((l) => (l.g.type ? { g: { w: 0, d: [] }, x: l.x } : l)), 5, '#ffb3cd', 0, 'transform="translate(-6 -7)"')}</g>`
     + `<g transform="${low}">${strokes(dough, 41, C.ink, 21)}${strokes(dough, 31, C.crust, 12)}${strokes(dough, 24, C.dough, 7, 'transform="translate(-2 -3)"')}${strokes(dough, 5, '#fffaf0', 0, 'transform="translate(-6 -8)"')}`
     + `<g transform="translate(${dough[4].x} 0)"><g class="logo-eyes">${oval(32, 84, 8.5, 9.5, '#fff', 3.5) + oval(53, 84, 8.5, 9.5, '#fff', 3.5) + oval(34, 81, 4, 5, C.ink, 0) + oval(55, 81, 4, 5, C.ink, 0)}</g></g>` + `${wheat(dough[0].x + 62, 4, 24, 0.62)}${wheat(dough[5].x + 3, 10, -34, 0.6)}</g>`
     + sign(`<g class="throb">${burst(0, 0, 84, 66, C.corn)}<text x="0" y="28" text-anchor="middle" font-family="Karantina" font-weight="700" font-size="92" fill="${C.ink}" transform="rotate(-9)">${txt(S.vs)}</text></g>`), 'logo', `role="img" ${label(S.title)}`);
