@@ -7,7 +7,8 @@ export function createInput(target, { onAct, playing, onGesture }) {
   const inUi = (e) => e.target instanceof Element && e.target.closest('button, a, input, select, [role=button]');
   const onKey = (e) => {
     const a = KEYS[e.code] ?? 'any'; if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (a === 'pause') { if (!e.repeat) onAct(a); e.preventDefault(); return; }
+    if (e.code !== 'Escape' && e.target instanceof Element && e.target.closest('input, textarea, select')) return; // typing a name, moving a slider
+    if (a === 'pause') { if (!e.repeat) onAct(a, e.code); e.preventDefault(); return; }
     if (!playing()) { if (e.code.startsWith('Arrow')) e.preventDefault(); return; }
     if (a !== 'any') e.preventDefault(); if (!e.repeat) onAct(a);
   };

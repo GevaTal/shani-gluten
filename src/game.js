@@ -1,27 +1,29 @@
 // The game: states, the run, hits, score, powers, saving. Pictures and sound live in the other modules.
 import * as THREE from 'three';
-import { S, pick } from './shared/strings.js';
+import { S, pick, setPlayer } from './shared/strings.js';
 import { clamp, damp, toScreen, PAL } from './shared/look.js';
-import { newRunner, press, stepRunner, EV, FLY_Y, heroHi, heroLo, touches, overX, whipReach, newScore, gain, dropCombo, HERO, LANE, CHOCO, harmless, chocoTargets, wardrobe, wear, winOutfit } from './rules.js';
+import { newRunner, press, stepRunner, EV, FLY_Y, heroHi, heroLo, touches, overX, whipReach, newScore, gain, dropCombo, HERO, LANE, CHOCO, harmless, chocoTargets } from './rules.js';
 import { buildWorld, buildEndless, KINDS, TUTORIAL_SEC, ENDLESS_WORLD_M, rng } from './levels.js';
 import { createArena, createFight, BOSS_IDS } from './bossfight.js';
 import { createRig } from './camera.js';
+import { createEditor, loadPlayer, askedPlayer } from './editor.js';
+import { analyse, photoOn } from './photo.js';
 import { cleanMet, calm, newcomer, cardDepth, newChats, stepChats, lostText, CARD_SEC, CARD_SLOW, CARD_OUT, CARD_GUARD } from './jokes.js';
 
-const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, OUTFIT_SEC = 2.2, BLINK = 1.7, HIT_SLOW = 0.3, HIT_SEC = 0.9, JOKE_SEC = 1.6, EASE_SEC = 0.2, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CORN_MAX = 170;
+const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, BLINK = 1.7, HIT_SLOW = 0.3, HIT_SEC = 0.9, JOKE_SEC = 1.6, EASE_SEC = 0.2, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CORN_MAX = 170;
 const POWER_SEC = { stamp: 16, tahini: 9, megabean: 9, popcorn: 4.2, taami: CHOCO.sec }, ROCKET = 1.7;
 const MUSIC = ['kitchen', 'bakery', 'wedding'], SAVE = 'shani-gluten';
-const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
+export const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
 
 export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   const { scene, camera, fin } = R, rig = createRig(R, fx), v = new THREE.Vector3(), v2 = new THREE.Vector3();
   const rand = opts.seed ? rng(opts.seed) : Math.random, save = { best: 0, ...load() }, store = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* private window: play on without saving */ } };
-  scene.add(hero.group); save.met = cleanMet(save.met, Object.keys(S.foes)); save.outfits = wardrobe(save.outfits); hero.setOutfit?.(wardrobe({ unlocked: [opts.outfit], current: opts.outfit }).unlocked.includes(opts.outfit) ? opts.outfit : save.outfits.current);
+  scene.add(hero.group); save.met = cleanMet(save.met, Object.keys(S.foes)); save.player = loadPlayer(save); delete save.outfits;
   const corn = M.createCornField(CORN_MAX), cornNode = corn.isObject3D ? corn : corn.group ?? corn.mesh; if (cornNode) scene.add(cornNode);
   const arena = createArena(scene, M), bosses = {};
   // what tests and the bot may read
   const G = { state: 'title', paused: false, world: 0, endless: false, god: false, player: newRunner(), foes: [], picks: [], hits: [], log: { splats: 0, choco: 0, bosses: [] }, score: newScore(), lives: LIVES, fight: null, t: 0, rt: 0, dist: 0, travel: 0, speed: 0, lvl: null, power: null, shield: 0, made: 0, card: null, chats: newChats(9) };
-  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatNo = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0;
+  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatNo = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0, who = null, newLook = false, turn = 0;
   const lost = { losses: 0, last: Number.isInteger(save.lastLost) ? save.lastLost : -1 };
   const timers = [], after = (sec, fn) => timers.push({ sec, fn }), me = () => G.player;
   const screen = (p) => toScreen(p, camera), choco = () => G.power?.kind === 'taami', mega = () => G.power?.kind === 'megabean';
@@ -132,7 +134,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   function openCard(f) {
     save.met = [...save.met, f.type]; store(); if (!ui.foeCard) return; G.card = { f, t: 0, out: -1 }; ui.hint(null); ui.chat(null); ui.foeCard(f.type); audio.sfx('faker', { pitch: 0.8 }); audio.duck(CARD_SEC);
   }
-  function closeCard() { G.card.out = 0; ui.foeCard(null); audio.duck(0.01); if (G.t - hintAt < 2.5) ui.hint(hintNow); } // the key to press is still needed
+  function closeCard() { G.card.out = 0; ui.foeCard(null); ui.pop(S.ready, 0.5, 0.3, 'combo'); audio.duck(0.01); if (G.t - hintAt < 2.5) ui.hint(hintNow); } // the key to press is still needed
   function dropCard() { if (!G.card) return; G.card = null; ui.foeCard(null); rig.focus(null); }
   /** Runs on the clock of the wall, not of the game. Returns how fast the game goes. */
   function runCard(real) {
@@ -201,12 +203,11 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     G.fight = createFight({ S, ui, audio, fx, boss: getBoss(id), id, arena, get runner() { return me(); }, hurt, score: (w, p) => score(w, v2.copy(p), w === 'near' ? pick(S.near) : undefined), screen, slowmo, freeze: (s) => { stop = s; }, shake: (a) => fx.shake(a), mega, rand, fell: () => { G.state = 'bossDie'; G.log.bosses.push({ id, sec: +G.fight.time.toFixed(1) }); }, done: cleared });
   }
   function cleared() {
-    const { wardrobe: closet, won } = winOutfit(save.outfits, G.fight.id); save.outfits = closet; if (won) { store(); ui.outfitNew?.(won); }
     G.state = 'clear'; G.fight.end(); G.fight = null; worlds.boss(false); hero.act('cheer'); face('laugh', 3); audio.sfx('win'); if (G.world === 2) { win(); return; }
     ui.hint(S.worldClear[G.world]); const w = G.world + 1, keep = G.score, lives = Math.max(LIVES, G.lives);
-    const wait = won && ui.outfitNew ? OUTFIT_SEC : 0, points = Math.round(keep.points);
+    const points = Math.round(keep.points);
     const go = () => { begin(w, 'start', { points, lives, swing: true }); flash = 1.7; const { combo, best, corn: c, splats, near, metres } = keep; Object.assign(G.score, { combo, best, corn: c, splats, near, metres }); };
-    after(2 + wait, () => {
+    after(2, () => {
       epoch++; clearTrack(); endPower(true); G.state = 'phone'; Object.assign(save, { world: w, boss: false, score: points }); store(); // she may close the page here: the boss stays beaten
       ui.showHud(false); rig.go('title', 1); audio.music('title'); face('smile', 0); phone(S.phone.after[G.world], false, go);
     });
@@ -217,13 +218,13 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   }
   function title() {
     epoch++; phoneNext = null; dropCard(); G.fight?.end(); G.fight = null; clearTrack(); resetHero(); G.state = 'title'; G.paused = false; G.speed = 0; slow = 1; slowLeft = 0; flour = aberr = 0; worlds.boss(false); setWorld(0); rig.go('title', rig.mode === 'title' ? 0 : 1); audio.music('title'); face('smile', 0);
-    ui.showHud(false); ui.speech(null); ui.bossBar(null); ui.screen('title', { best: save.best, endless: !!save.won, canContinue: save.world > 0 || !!save.boss, outfits: save.outfits });
+    ui.showHud(false); ui.speech(null); ui.bossBar(null); ui.screen('title', { best: save.best, endless: !!save.won, canContinue: save.world > 0 || !!save.boss });
   }
 
   // --- keys
   const playing = () => !G.paused && ['run', 'boss', 'bossDie', 'clear'].includes(G.state);
   /** Returns true if the press only closed a card: the same finger must then do nothing more. */
-  function act(a) { if (a === 'pause') { if (G.paused) resume(); else pause(); } else if (G.card && G.card.out < 0 && playing()) { if (G.card.t > CARD_GUARD) closeCard(); return true; } else if (playing() && a !== 'any') events(press(me(), a), a); }
+  function act(a, code) { if (editor.on) { if (code === 'Escape') editor.cancel(); } else if (a === 'pause') { if (G.paused) resume(); else pause(); } else if (G.card && G.card.out < 0 && playing()) { if (G.card.t > CARD_GUARD) closeCard(); return true; } else if (playing() && a !== 'any') events(press(me(), a), a); }
   function events(ev, a) {
     if (!ev) return; if (ev & EV.LANE) { hero.act(a === 'left' ? 'laneL' : 'laneR'); audio.sfx('lane', { pan: a === 'left' ? -0.4 : 0.4 }); }
     if (ev & EV.JUMP) audio.sfx('jump'); if (ev & EV.ROLL) audio.sfx('roll'); if (ev & EV.LAND) { hero.act('land'); audio.sfx('land'); } if (ev & EV.WHIP) { crack(); lashNo++; }
@@ -268,15 +269,16 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
 
   /** One picture's worth of time; real = seconds on the clock. */
   function update(real) {
-    if (G.paused) { drawHud(); return; }
+    dress(); if (G.paused) { drawHud(); return; }
     if (slowLeft > 0 && (slowLeft -= real) <= 0) slow = 1;
     const read = !!G.card; let dt = real * tempo() * runCard(real); if (stop > 0) { stop -= real; dt = 0; }
     const from = G.travel; for (let left = dt; left > 1e-6; left -= SUB) step(Math.min(SUB, left));
     const moved = G.travel - from, r = me(), show = G.state === 'title' || G.state === 'win' || G.state === 'over' || G.state === 'phone', soft = read ? real : dt || real * 0.25;
     const s = G.state === 'title' || G.state === 'phone' ? 'idle' : G.state === 'win' ? 'dance' : G.state === 'over' ? 'sad' : r.fly ? 'fly' : r.roll > 0 ? 'roll' : r.air ? 'jump' : G.state === 'boss' ? 'boss' : 'run'; if (s !== heroState) { heroState = s; hero.set(s); if (faceLeft > 0) hero.face(faceNow); }
-    yaw = damp(yaw, show ? (G.state === 'over' ? Math.PI * 0.86 : Math.PI - 0.12) : 0, 7, soft); hero.group.rotation.y = yaw; hero.group.position.set(r.x, r.y, 0); hero.update(dt, G.t, { speed: G.speed });
+    turn = damp(turn, 0, 1.6, real); const sway = editor.on ? turn + 0.12 * Math.sin(G.t * 0.7) : 0; // in the editor she shows herself from both sides
+    yaw = damp(yaw, show ? (G.state === 'over' ? Math.PI * 0.86 : Math.PI - 0.12 + sway) : 0, 7, soft); hero.group.rotation.y = yaw; hero.group.position.set(r.x, r.y, 0); hero.update(dt, G.t, { speed: G.speed });
     if (ribbon > 0 && (ribbon -= dt) <= 0) fx.trail(hero.whipTip, false);
-    if (faceLeft > 0 && (faceLeft -= dt) <= 0) hero.face(G.state === 'win' ? 'laugh' : choco() ? 'laugh' : 'focus'); if (doughLeft > 0) { doughLeft -= dt; hero.setDough(clamp(doughLeft / 4, 0, 1)); }
+    if (faceLeft > 0 && (faceLeft -= dt) <= 0) hero.face(G.state === 'title' ? 'smile' : G.state === 'win' ? 'laugh' : choco() ? 'laugh' : 'focus'); if (doughLeft > 0) { doughLeft -= dt; hero.setDough(clamp(doughLeft / 4, 0, 1)); }
     for (const f of G.foes) { f.foe.group.position.set(f.x0 + (f.foe.offX || 0), f.foe.offY || 0, f.z); f.foe.update(dt, G.t, { z: f.z, heroX: r.x }); detail(f); if (f.z > LEAVE) stepAside(f.foe.group, f.x < r.x ? -1 : 1, f.z); }
     for (const p of G.picks) { p.pick.group.position.set(p.x, 0, p.z); p.pick.update(dt, G.t); if (p.z > LEAVE && !p.taken) stepAside(p.pick.group, p.x < r.x ? -1 : 1, p.z); }
     const sink = G.card ? cardDepth(G.card.t, G.card.out) * 3.5 : 0; // the corn dives under the road while a new foe is shown, so it never hides his face
@@ -296,7 +298,21 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   ui.on('continue', click(() => begin(save.world ?? 0, save.boss ? 'boss' : 'start', { points: save.score ?? 0, ...swing() })));
   ui.on('endless', click(() => begin('endless', 'start', swing())));
   ui.on('again', () => { const here = G.paused; click(() => { if (G.endless) begin('endless'); else if (here) begin(G.world, 'start', { points: startScore }); else begin(0); })(); }); // from the pause: this world again
-  ui.on('outfit', (id) => { audio.sfx('click'); save.outfits = wear(save.outfits, id); store(); hero.setOutfit?.(save.outfits.current); hero.act('cheer'); });
+
+  // --- the character. A slider can send many changes between two pictures: the hero is rebuilt once a picture at most
+  function dress() { if (!newLook) return; newLook = false; hero.setLook?.(who.look); hero.setOutfit?.(who.outfit); }
+  function showPlayer(p, what = '', fromUi = false) {
+    who = p; newLook = true; setPlayer(p); document.title = S.title; if (!fromUi) ui.setPlayer?.(p);
+    if (what === 'outfit') { audio.sfx('boing'); hero.act('cheer'); face('laugh', 1); turn = 0.55; }
+    if (what === 'pick') { face('laugh', 0.7); turn = turn > 0 ? -0.22 : 0.22; }
+    if (what === 'photo') { audio.sfx('power'); face('laugh', 1.4); hero.act('cheer'); turn = 0.3; for (const y of [1.15, 1.5]) fx.burst('sparkle', at(y), { n: 14, scale: 0.6 }); }
+  }
+  const editor = createEditor({ show: showPlayer, analyse: (file, look) => analyse(file, look), photoState: (s) => ui.photoState?.(s), keep: (p) => { save.player = p; store(); audio.sfx('life'); }, close: title });
+  function openEditor(tab = 'face') { if (G.state !== 'title' || editor.on) return; editor.open(who); rig.frame(tab === 'clothes' ? 0 : 1); rig.go('editor', 0.9); face('smile', 0); ui.screen('editor', { player: who, photo: photoOn() }); }
+  ui.on('openEditor', click(openEditor)); ui.on('look', editor.change); ui.on('editorDone', editor.done);
+  for (const [e, f] of [['editorCancel', editor.cancel], ['dice', editor.dice], ['reset', editor.reset]]) ui.on(e, () => { audio.sfx('click'); f(); });
+  ui.on('photo', editor.photo); ui.on('editorTab', (tab) => { rig.frame(tab === 'clothes' ? 0 : 1); });
+  showPlayer(askedPlayer(save.player, opts.query ?? new URLSearchParams())); dress();
   ui.on('home', click(title)); ui.on('pause', pause); ui.on('resume', resume);
 
   /** Makes every actor, draws all of them once in each world, and puts them away, so nothing stutters when it first shows up. */
@@ -315,5 +331,6 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   }
   /** Tests: jump to a time in a world. */
   function seek(world, sec) { begin(world, 'start', { card: false }); tutorial = 0; G.rt = sec; G.lvl.more?.(sec + 9); G.dist = G.lvl.pace.d(sec); while (next < G.lvl.items.length && G.lvl.items[next].t < sec + 1.2) next++; while (G.lvl.hints[hintNo]?.t < sec) hintNo++; rig.go('play', 0); }
-  return Object.assign(G, { update, act, playing, pause, resume, title, begin, prewarm, seek, hurt, setPower, save, rig, bosses, startBoss: (i) => begin(i, 'boss'), isSafe: safe, showsTitle: () => G.state === 'title' });
+  Object.defineProperty(G, 'who', { get: () => who });
+  return Object.assign(G, { update, act, playing, pause, resume, title, begin, prewarm, seek, hurt, setPower, save, rig, editor, openEditor, bosses, startBoss: (i) => begin(i, 'boss'), isSafe: safe, showsTitle: () => G.state === 'title' });
 }

@@ -79,14 +79,6 @@ export function gain(s, what, times = 1) {
 }
 export const dropCombo = (s) => { s.combo = 0; };
 
-// --- outfits: won from bosses, kept between visits. What was saved may be old or broken, so it is always cleaned first.
-export const OUTFITS = ['beans', 'tiger', 'sail'], OUTFIT_FROM = { challah: 'tiger', spagthulhu: 'sail' };
-export function wardrobe(saved) { const unlocked = OUTFITS.filter((id, i) => i === 0 || (Array.isArray(saved?.unlocked) && saved.unlocked.includes(id))); return { current: unlocked.includes(saved?.current) ? saved.current : OUTFITS[0], unlocked }; }
-/** Changes clothes if she owns them. */
-export const wear = (w, id) => wardrobe({ ...w, current: w.unlocked.includes(id) ? id : w.current });
-/** After a boss: {wardrobe, won}; won is the new outfit, or null if there is none or she has it already. */
-export function winOutfit(w, boss) { const id = OUTFIT_FROM[boss]; return !id || w.unlocked.includes(id) ? { wardrobe: w, won: null } : { wardrobe: wardrobe({ ...w, unlocked: [...w.unlocked, id] }), won: id }; }
-
 // --- path finder. hazards: [{id,x,w,h,d,y, z0, v, whip, hp, prize, want}] with z(t) = z0 + v t. Things that need two lashes count as walls. prize: worth whipping. want: worth touching.
 const ACTS = ['', 'left', 'right', 'jump', 'roll', 'whip'], COST = { '': 0, left: 1, right: 1, jump: 1.2, roll: 1.2, whip: 0.7 };
 const keyOf = (n) => `${n.r.lane}|${Math.round(n.r.x * 5)}|${Math.round(n.r.y * 6)}|${Math.round(n.r.vy / 4)}|${Math.ceil(n.r.roll * 12)}|${Math.ceil(Math.max(0, n.r.cd) * 12)}|${n.r.live > 0 ? 1 : 0}|${n.r.rollOnLand ? 1 : 0}|${n.dead}`;
