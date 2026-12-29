@@ -1,6 +1,6 @@
 // Photo -> look. The picture is shrunk here (which also drops location and camera data), sent for analysis, and not kept.
 // With several people in it the player picks one; then only the part around that face is sent, cut from the full picture.
-import { LOOK_API } from './shared/config.js'; import { cleanLook } from './shared/player.js';
+import { LOOK_API } from './shared/config.js'; import { cleanLook } from './shared/player.js'; import { readAnswer } from './read.js';
 const SIDE = 640, AROUND = 2.4, SMALL = 0.35; // cut: this many face heights; faces under SMALL of the largest one are passers-by
 export const photoOn = () => !!LOOK_API;
 
@@ -23,7 +23,7 @@ async function ask(image, middle) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 45000);
   try { // text/plain: Apps Script cannot answer the browser's extra permission request that json needs
     const r = await fetch(LOOK_API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ image, middle }), signal: stop.signal });
-    if (!r.ok) return { why: 'fail' }; const d = await r.json(); return d.error ? { why: d.error === 'busy' ? 'busy' : 'fail' } : d.face ? d : { why: 'noface' };
+    if (!r.ok) return { why: 'fail' }; let d = await r.json(); if (d.answer) d = readAnswer(d.answer); return d.error ? { why: d.error === 'busy' ? 'busy' : 'fail' } : d.face ? d : { why: 'noface' };
   } finally { clearTimeout(t); }
 }
 /**
