@@ -4,12 +4,15 @@ import { damp, lerp, clamp, ease } from './shared/look.js';
 
 export function createRig(R, fx) {
   const { camera } = R, pos = new THREE.Vector3(), look = new THREE.Vector3(), fromP = new THREE.Vector3(), fromL = new THREE.Vector3(), outP = new THREE.Vector3(0, 2, 5), outL = new THREE.Vector3(0, 1, 0);
-  let mode = 'title', t = 0, span = 0, fov = 0, x = 0, dip = 0, lift = 0, wide = 0, fromF = 0, clock = 0;
+  let mode = 'title', t = 0, span = 0, fov = 0, x = 0, dip = 0, lift = 0, wide = 0, fromF = 0, clock = 0, foe = null, zoom = 0;
+  const aim = new THREE.Vector3();
   const tall = () => camera.aspect < 1;
   return {
     get mode() { return mode; },
     /** sec: length of the swing; 0 cuts. */
     go(next, sec = 1.2) { if (next === mode && sec) return; mode = next; t = 0; span = sec; fromP.copy(outP); fromL.copy(outL); fromF = fov; },
+    /** Zooms in on a foe, over her shoulder. f: {x, y, z, foe: {box}} or null; k 0..1. */
+    focus(f, k = 0) { foe = f; zoom = f ? k : 0; },
     /** s: {x, y, roll, speed, fly} of the hero */
     update(dt, s) {
       clock += dt; t += dt; const p = tall(), base = p ? 74 : 62;
@@ -28,7 +31,11 @@ export function createRig(R, fx) {
       }
       const k = span > 0 ? ease.inOut(clamp(t / span, 0, 1)) : 1;
       outP.lerpVectors(fromP, pos, k); outL.lerpVectors(fromL, look, k); fov = lerp(fromF, want, k);
-      camera.position.copy(outP).add(fx.cameraOffset); camera.lookAt(outL); camera.rotateZ((fx.roll || 0) + (mode === 'play' || mode === 'boss' ? (s.x - x) * -0.012 : 0));
+      if (foe) { // he fills the free part of the picture: left of the card on wide windows, under it on upright phones
+        const b = foe.foe.box, far = outP.z - foe.z, half = Math.max(b.h * (p ? 1.7 : 1.05), (b.w * (p ? 0.72 : 0.95)) / camera.aspect, 1.6);
+        aim.set(foe.x + (p ? 0 : 0.36 * half * camera.aspect), foe.y + b.y + (p ? 0.3 * half : 0.1 * half), foe.z); look.lerpVectors(outL, aim, zoom); fov = lerp(fov, Math.min(base, (Math.atan(half / far) * 360) / Math.PI), zoom); outP.y += zoom * 0.5;
+      }
+      camera.position.copy(outP).add(fx.cameraOffset); camera.lookAt(foe ? look : outL); camera.rotateZ((fx.roll || 0) + (mode === 'play' || mode === 'boss' ? (s.x - x) * -0.012 : 0));
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
     },
   };

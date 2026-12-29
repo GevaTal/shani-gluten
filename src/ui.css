@@ -208,21 +208,21 @@
 @keyframes pop-move { 0% { transform: scale(.3); } 14% { transform: scale(1.2); } 24% { transform: scale(1); } 70% { transform: translateY(-14px); } 100% { transform: translateY(-46px); } }
 
 /* phone messages */
-.ui .chat { display: flex; flex-direction: column; align-items: flex-start; visibility: hidden; position: absolute; top: calc(150px + var(--t)); left: calc(14px + var(--l)); width: max-content; max-width: min(23vw, 290px); --life: calc(var(--n, 1) * .95s + 2.5s); }
+.ui .chat { display: flex; flex-direction: column; align-items: flex-start; visibility: hidden; position: absolute; top: calc(150px + var(--t)); left: calc(14px + var(--l)); width: max-content; max-width: min(34vw, 460px); --life: calc(var(--n, 1) * .95s + 3.6s); }
 .ui.has-boss .chat { visibility: hidden !important; }
 .ui .chat.on { visibility: visible; animation: chat-life var(--life) both; }
 .ui .chat-head { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 2px 10px 2px 12px; background: #1f6b57; color: #fff; border: 3px solid var(--ink); border-radius: 14px; font-size: 14px; animation: slide-in .32s var(--spring) both; }
 .ui .chat-head i { flex: none; width: 34px; margin: -6px 0; }
 .ui .bubble { position: relative; display: grid; width: fit-content; max-width: 94%; min-width: 58px; margin-top: 7px; margin-right: 10px; background: #fff; border: 3px solid var(--ink); border-radius: 14px 3px 14px 14px; animation: slide-in .3s calc(var(--i) * .95s + .25s) var(--spring) both; }
-.ui .bubble > * { grid-area: 1 / 1; } .ui .bubble p { padding: 5px 12px 6px; font-size: 16px; font-weight: 700; line-height: 1.25; animation: show .1s calc(var(--i) * .95s + .85s) both; }
+.ui .bubble > * { grid-area: 1 / 1; } .ui .bubble p { padding: 6px 15px 8px; font-size: 23px; text-wrap: balance; font-weight: 700; line-height: 1.25; animation: show .1s calc(var(--i) * .95s + .85s) both; }
 .ui .typing { display: flex; align-items: center; justify-content: center; gap: 4px; animation: show .1s calc(var(--i) * .95s + .85s) reverse both; } .ui .typing i { width: 7px; height: 7px; border-radius: 50%; background: #8d7a94; animation: dot .6s infinite; } .ui .typing i:nth-child(2) { animation-delay: .1s; } .ui .typing i:nth-child(3) { animation-delay: .2s; }
 @keyframes chat-life { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(-90px) rotate(-5deg); } }
 @keyframes show { from { opacity: 0; } to { opacity: 1; } }
 
 /* speech and hint */
-.ui .speech { visibility: hidden; position: absolute; left: 0; top: 0; width: max-content; max-width: min(74vw, 380px); will-change: transform; } .ui .speech.on { visibility: visible; animation: speech-life 3s both; }
-.ui .speech-in { padding: 9px 20px 13px; background: #fff; border: 5px solid var(--ink); border-radius: 26px 20px 30px 18px; box-shadow: -5px 6px 0 var(--ink); font: 700 34px/.95 Karantina, Rubik; text-align: center; text-wrap: balance; transform-origin: var(--tail, 50%) 120%; } .ui .speech.on .speech-in { animation: slap-in .3s var(--spring) both; }
+.ui .speech { visibility: hidden; position: absolute; left: 0; top: 0; width: max-content; max-width: min(74vw, 470px); will-change: transform; } .ui .speech.on { visibility: visible; animation: speech-life 3.4s both; }
+.ui .speech-in { padding: 9px 20px 13px; background: #fff; border: 5px solid var(--ink); border-radius: 26px 20px 30px 18px; box-shadow: -5px 6px 0 var(--ink); font: 700 44px/.95 Karantina, Rubik; text-align: center; text-wrap: balance; transform-origin: var(--tail, 50%) 120%; } .ui .speech.on .speech-in { animation: slap-in .3s var(--spring) both; }
 .ui .speech-in i { position: absolute; left: calc(var(--tail, 50%) - 14px); bottom: -20px; width: 28px; height: 25px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 30% 100%); } .ui .speech-in i::after { content: ''; position: absolute; inset: 0 6px 9px; background: #fff; clip-path: polygon(0 0, 100% 0, 30% 100%); }
 .ui .speech.side .speech-in { transform-origin: -20px 50%; } .ui .speech.side .speech-in i { left: -20px; bottom: calc(50% - 14px); width: 25px; height: 28px; clip-path: polygon(100% 0, 100% 100%, 0 70%); } .ui .speech.side .speech-in i::after { inset: 6px 0 6px 9px; clip-path: polygon(100% 0, 100% 100%, 0 75%); }
 @keyframes speech-life { 0%, 93% { opacity: 1; } 100% { opacity: 0; } }
@@ -266,9 +266,9 @@
   .ui .end { align-items: center; } .ui .end :is(.menu, .receipt-wrap) { max-width: 520px; } .ui .end header { width: 100%; } .ui .end header h2 { font-size: 54px; } .ui .end header p { font-size: 17px; }  .ui .end .menu { width: 100%; } .ui .receipt-wrap { width: 92%; } .ui .his-face { width: 66px; left: -10px; }
   .ui .win { width: auto; grid-template: 'head head' 1fr 'slip phone' auto 'end end' auto 'menu menu' auto / minmax(0, 1.3fr) minmax(0, 1fr); align-content: stretch; gap: 11px 12px; justify-items: center; } .ui .win .his-phone { width: 100%; align-self: center; } .ui .win .receipt { padding-inline: 14px; } .ui .win .receipt dl > div { font-size: 13.5px; line-height: 1.4; } .ui .win .total b { font-size: 38px; } .ui .win .total em { font-size: 20px; } .ui .win header { align-self: start; } .ui .win .menu { flex-direction: column; }
   .ui .hud-score { font-size: 37px; } .ui .hud-double { font-size: 30px; } .ui .hud-top { gap: 8px; } .ui .rush .hud-progress { visibility: hidden; } .ui .hud-lives .icon { width: 30px; } .ui .hud-row { gap: 8px; } .ui .hud-corn, .ui .hud-combo { font-size: 28px; } .ui .hud-corn .icon { width: 28px; }
-  .ui .hud-stats { right: 12px; } .ui .hud-tools { left: 12px; gap: 8px; } .ui .hud-progress { left: 142px; translate: none; width: calc(100vw - 310px); }
+  .ui .hud-stats { right: 12px; } .ui .hud-tools { left: 12px; gap: 8px; } .ui .hud-progress { top: calc(87px + var(--t)); left: 98px; translate: none; width: calc(100vw - 280px); }
   .ui .boss-bar { top: calc(64px + var(--t)); left: 10px; translate: none; width: calc(100vw - 132px); } .ui .boss-face { width: 52px; } .ui .boss-body b { font-size: 26px; } .ui .boss-track { height: 19px; } .ui.has-boss .hud-row { flex-direction: column; align-items: flex-start; gap: 5px; } .ui.has-boss .hud-power { margin-top: 56px; } .ui .chat { top: calc(136px + var(--t)); max-width: 215px; } .ui .chat-head { font-size: 13px; } .ui .bubble p { font-size: 15px; }
-  .ui .pop b { font-size: 34px; } .ui .pop.combo b { font-size: 44px; padding-inline: 16px; } .ui .speech { max-width: 212px; } .ui .speech-in { font-size: 27px; padding: 7px 13px 10px; }
+  .ui .pop b { font-size: 34px; } .ui .pop.combo b { font-size: 44px; padding-inline: 16px; } .ui .speech { max-width: 262px; } .ui .speech-in { font-size: 35px; padding: 7px 13px 10px; }
   .ui .world-card { top: 17%; } .ui .tag { flex-direction: column; gap: 8px; padding: 14px 22px 18px; text-align: center; } .ui .world-art { width: 130px; } .ui .world-text h2 { font-size: 58px; } .ui .world-text p { font-size: 18px; }
   .ui .hers { clip-path: polygon(0 58%, 100% 42%, 100% 100%, 0 100%); } .ui .his { clip-path: polygon(0 0, 100% 0, 100% 42%, 0 58%); } .ui .slash { clip-path: polygon(0 57%, 100% 41%, 100% 43%, 0 59%); }
   .ui .bust { height: 45vh; } .ui .hers .bust { right: 0; } .ui .his .bust { left: 0; bottom: 48%; } .ui .versus { left: 78%; top: 45%; width: 32vw; } .ui .hers .bust { right: 4%; } .ui .versus b { font-size: 17vw; } .ui .boss-name { bottom: -3vh; } .ui .hers .bust { bottom: 6vh; } .ui .boss-name h2 { font-size: 72px; } .ui .boss-name p { font-size: 18px; }
@@ -292,8 +292,65 @@
   .ui .win { grid-template: 'head head' auto 'slip phone' auto 'end end' auto 'menu menu' auto / 1.35fr 1fr; gap: 8px 14px; } .ui .win .menu { flex-direction: row; gap: 10px; } .ui .win .btn.primary { font-size: 28px; padding-inline: 8px; } .ui .win .his-phone { align-self: center; } .ui .his-face { width: 58px; left: -10px; bottom: 8px; } .ui .his-phone { gap: 4px; padding-bottom: 6px; } .ui .sent { font-size: 15px; }
   .ui .hud-score { font-size: 38px; } .ui .hud-double { font-size: 30px; } .ui .rush .hud-power { width: 66px; height: 66px; } .ui .hud-lives .icon { width: 27px; } .ui .hud-corn, .ui .hud-combo { font-size: 26px; } .ui .hud-corn .icon { width: 26px; } .ui .hud-power { width: 50px; height: 50px; }
   .ui .boss-face { width: 52px; } .ui .boss-body b { font-size: 25px; } .ui .boss-track { height: 18px; } .ui .chat { top: calc(118px + var(--t)); max-width: 215px; } .ui .chat-head { font-size: 13px; } .ui .bubble p { font-size: 14px; padding-block: 2px 3px; } .ui .bubble { margin-top: 4px; }
-  .ui .pop b { font-size: 32px; } .ui .pop.combo b { font-size: 42px; } .ui .speech { max-width: 215px; } .ui .speech-in { font-size: 25px; padding: 6px 14px 9px; } .ui .hint p { font-size: 15px; } .ui .world-text h2 { font-size: 54px; } .ui .world-text p { font-size: 16px; } .ui .world-art { width: 110px; }
+  .ui .pop b { font-size: 32px; } .ui .pop.combo b { font-size: 42px; } .ui .speech { max-width: 270px; } .ui .speech-in { font-size: 33px; padding: 6px 14px 9px; } .ui .hint p { font-size: 15px; } .ui .world-text h2 { font-size: 54px; } .ui .world-text p { font-size: 16px; } .ui .world-art { width: 110px; }
 }
+
+/* ---------- jokes she can read */
+.ui .pop.joke { translate: -50% 0; max-width: min(calc(100vw - 32px), 620px); }
+.ui .pop.joke b { padding: 9px 24px 14px; background: var(--paper); color: var(--ink); border: 5px solid var(--ink); border-top: 13px solid var(--pink); border-radius: 6px 16px 8px 14px; box-shadow: -6px 7px 0 var(--ink); font-size: 54px; line-height: .92; text-wrap: balance; rotate: -1.5deg; -webkit-text-stroke: 0; }
+.ui .pop.joke.on { animation-duration: 2.2s; } .ui .pop.joke.on b { animation: joke-in .16s ease-out both; }
+@keyframes joke-in { from { transform: scale(1.5) rotate(5deg); opacity: 0; } 70% { transform: scale(.96); opacity: 1; } }
+
+.ui .card-layer:has(.foe-card) ~ .hud :is(.hud-progress, .hud-stats, .hud-power, .hud-combo) { visibility: hidden; }
+.ui .card-layer:has(.foe-card) ~ :is(.chat, .hint, .pops) { opacity: 0 !important; }
+.ui .foe-card { position: absolute; inset: 0; } .ui .foe-card.bye { animation: foe-bye .16s ease-in both; }
+.ui .foe-lines { position: absolute; inset: 0; background: repeating-conic-gradient(from 3deg at 50% 50%, #fff 0 1.1deg, #0000 1.4deg 7deg, #fff 7.2deg 7.8deg, #0000 8deg 17deg); -webkit-mask: radial-gradient(ellipse 62% 66% at 50% 50%, #0000 62%, #000 100%); mask: radial-gradient(ellipse 62% 66% at 50% 50%, #0000 62%, #000 100%); opacity: .85; }
+.ui .foe-slab { position: absolute; top: 50%; right: 0; width: 37vw; translate: 0 -50%; padding: 34px calc(34px + var(--r)) 38px 62px; background: var(--ink); clip-path: polygon(13% 0, 100% 0, 100% 100%, 0 100%); animation: foe-in .15s cubic-bezier(.2, .9, .3, 1) both; }
+.ui .foe-slab::before { content: ''; position: absolute; inset: 9px 0 9px 11px; background: var(--pink); clip-path: polygon(13% 0, 100% 0, 100% 100%, 0 100%); }
+.ui .foe-slab > * { position: relative; width: fit-content; }
+.ui .foe-slab h2 { color: #fff; font-size: min(7.6vw, 104px); line-height: .82; text-wrap: balance; text-shadow: -4px 5px 0 var(--ink); -webkit-text-stroke: 9px var(--ink); paint-order: stroke; }
+.ui .foe-joke { margin-top: 18px !important; padding: 8px 16px 10px; background: var(--paper); border: 4px solid var(--ink); font-size: 27px; font-weight: 700; line-height: 1.2; text-wrap: balance; rotate: -1deg; }
+.ui .foe-tip { margin-top: 12px !important; padding: 6px 18px 8px; background: var(--bean); border: 4px solid var(--ink); border-radius: 8px 14px 9px 15px; font-size: 25px; font-weight: 900; line-height: 1.15; text-wrap: balance; rotate: 1deg; }
+@keyframes foe-in { from { transform: translateX(100%); } } @keyframes foe-bye { to { opacity: 0; } }
+
+/* the phone he keeps writing to */
+.ui .phone-stage { inset: calc(14px + var(--t)) calc(16px + var(--r)) calc(14px + var(--b)) calc(16px + var(--l)); width: auto; display: grid; grid-template: 'top phone' 1fr 'go phone' 1fr / minmax(0, 380px) minmax(0, 520px); gap: 26px 52px; justify-content: center; pointer-events: auto; }
+.ui .phone-stage header { grid-area: top; align-self: end; text-align: center; animation: slap .32s var(--spring) both; } .ui .phone-stage .menu { grid-area: go; align-self: start; }
+.ui .phone-stage h2 { position: relative; width: fit-content; margin-inline: auto; padding: 6px 26px 11px; background: var(--corn); border: 5px solid var(--ink); box-shadow: -6px 7px 0 var(--ink); font-size: 56px; rotate: -2deg; z-index: 1; }
+.ui .phone-stage h2 em { position: absolute; top: -24px; left: -38px; min-width: 46px; padding: 9px 8px; border-radius: 30px; background: var(--pink); border: 4px solid var(--ink); color: #fff; font-style: normal; font-size: 32px; line-height: .8; }
+.ui .phone-reader { width: min(230px, 30vh); margin: -4px auto 0; }
+.ui .phone { grid-area: phone; position: relative; min-height: 0; display: flex; flex-direction: column; padding: 14px 12px 24px; background: #3b2350; border: 6px solid var(--ink); border-radius: 44px 40px 46px 38px; box-shadow: -10px 12px 0 var(--ink), inset 0 0 0 3px #6d4a8a; animation: phone-in .36s var(--spring) both; }
+.ui .phone::after { content: ''; position: absolute; bottom: 9px; left: 50%; width: 110px; height: 6px; margin-left: -55px; border-radius: 4px; background: #a98bc0; }
+.ui .phone-head { flex: none; display: flex; align-items: center; gap: 13px; padding: 9px 16px; background: #1f6b57; color: #fff; border-radius: 26px 22px 0 0; font-size: 23px; line-height: 1.15; }
+.ui .phone-face { position: relative; flex: none; width: 66px; height: 66px; padding: 3px; border-radius: 50%; background: var(--dough); border: 3px solid var(--ink); } .ui .phone-ban { position: absolute; inset: 0; visibility: hidden; } .ui .blocked .phone-ban { visibility: visible; animation: slap .2s both; }
+.ui .phone-head small { display: block; height: 1.3em; font-size: 17px; color: #c9f5d8; visibility: hidden; } .ui .typing-now .phone-head small { visibility: visible; }
+.ui .phone-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column-reverse; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; padding: 14px 16px 18px 40px; background: radial-gradient(circle at 20px 20px, #dcc098 3px, #0000 4px) 0 0 / 46px 46px, #f3e2c8; border-radius: 0 0 24px 28px; scrollbar-width: thin; scrollbar-color: #a98b62 #0000; }
+.ui .phone-thread { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; } .ui .phone-thread + .phone-thread:not(:empty) { margin-top: 16px; padding-top: 16px; border-top: 4px dotted #c39a62; }
+.ui .phone-line { max-width: 100%; padding: 8px 17px 10px; background: #fff; border: 3px solid var(--ink); border-radius: 18px 4px 18px 18px; font-size: 24px; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.ui .new .phone-line { background: #fff2ac; } .ui :is(.fresh, .fresh-last) { animation: line-in .2s var(--spring) both, phone-gap .55s both; } .ui .fresh-last { animation: line-in .2s var(--spring) both; }
+.ui .phone-dots { display: flex; gap: 7px; padding-block: 16px; animation: phone-typing var(--dur) both; } .ui .phone-dots i { width: 11px; height: 11px; border-radius: 50%; background: #8d7a94; animation: dot .6s infinite; } .ui .phone-dots i:nth-child(2) { animation-delay: .12s; } .ui .phone-dots i:nth-child(3) { animation-delay: .24s; }
+.ui .glass { position: absolute; left: 18px; bottom: 30px; width: 104px; } .ui .glass.top { left: 24px; top: 96px; bottom: auto; width: 74px; }
+.ui .phone-stage .btn { width: 100%; white-space: normal; text-wrap: balance; } .ui .phone-stage.blocked .btn { background: var(--navy); font-size: 38px; animation: phone-bye 2s both; }
+@keyframes phone-in { from { transform: translateY(80%) rotate(7deg); } } @keyframes line-in { from { transform: translateX(40px) scale(.7); opacity: 0; } }
+@keyframes phone-typing { from { opacity: 1; } to { opacity: 1; } } @keyframes phone-gap { from { outline-color: #000; } to { outline-color: #001; } } @keyframes phone-bye { 0%, 100% { opacity: 1; } }
+
+@media (orientation: portrait) {
+  .ui .chat { max-width: 262px; } .ui .bubble p { font-size: 19px; padding: 5px 13px 7px; }
+  .ui .pop.joke b { font-size: 45px; padding: 7px 17px 12px; }
+  .ui .foe-lines { background: repeating-conic-gradient(from 3deg at 50% 55%, #fff 0 1.1deg, #0000 1.4deg 7deg, #fff 7.2deg 7.8deg, #0000 8deg 17deg); -webkit-mask: radial-gradient(ellipse 75% 42% at 50% 55%, #0000 65%, #000 100%); mask: radial-gradient(ellipse 75% 42% at 50% 55%, #0000 65%, #000 100%); }
+  .ui .foe-slab { top: calc(66px + var(--t)); width: 100%; translate: none; padding: 20px 18px 40px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 90%); } .ui .foe-slab::before { inset: 8px 0 9px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 90%); }
+  .ui .foe-slab h2 { font-size: min(19vw, 104px); } .ui .foe-joke { margin-top: 10px !important; font-size: 21px; padding: 6px 13px 8px; } .ui .foe-tip { font-size: 20px; margin-top: 8px !important; padding: 5px 14px 6px; }
+  .ui .phone-stage { grid-template: 'top' auto 'phone' minmax(0, 1fr) 'go' auto / minmax(0, 560px); gap: 14px; inset-inline: 14px; } .ui .phone-reader { display: none; } .ui .phone-stage h2 { font-size: 44px; } .ui .phone-line { font-size: 21px; } .ui .phone-head { font-size: 21px; padding: 8px 12px; } .ui .phone-face { width: 58px; height: 58px; } .ui .phone-stage.blocked .btn { font-size: 31px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .ui .chat { max-width: 270px; } .ui .bubble p { font-size: 18px; padding: 3px 12px 5px; }
+  .ui .pop.joke b { font-size: 39px; padding: 5px 16px 9px; border-width: 4px; border-top-width: 9px; }
+  .ui .foe-slab { padding: 22px calc(18px + var(--r)) 24px 44px; } .ui .foe-slab h2 { font-size: 60px; } .ui .foe-joke { font-size: 20px; margin-top: 10px !important; padding: 5px 11px 7px; } .ui .foe-tip { font-size: 19px; margin-top: 8px !important; padding: 4px 12px 5px; }
+  .ui .phone-stage { inset-block: calc(8px + var(--t)) calc(14px + var(--b)); grid-template-columns: minmax(0, 250px) minmax(0, 500px); gap: 12px 28px; } .ui .phone-reader { width: 100px; } .ui .phone-stage h2 { font-size: 38px; padding: 3px 18px 7px; } .ui .phone-stage h2 em { font-size: 25px; min-width: 38px; }
+  .ui .phone { padding: 8px 9px 16px; border-width: 5px; border-radius: 30px; } .ui .phone::after { bottom: 5px; height: 5px; } .ui .phone-head { padding: 4px 12px; font-size: 18px; border-radius: 18px 18px 0 0; } .ui .phone-head small { font-size: 14px; } .ui .phone-face { width: 46px; height: 46px; } .ui .phone-line { font-size: 19px; padding: 4px 13px 6px; } .ui .phone-thread { gap: 5px; } .ui .phone-dots { padding-block: 11px; } .ui .phone-stage .btn.primary { font-size: 33px; min-height: 58px; } .ui .phone-stage.blocked .btn.primary { font-size: 27px; } .ui .glass { width: 74px; }
+}
+
+@media (orientation: portrait) and (max-height: 760px) { .ui .foe-slab { padding-top: 14px; padding-bottom: 32px; } .ui .foe-slab h2 { font-size: 15.5vw; } }
 
 /* A paused game holds everything that has a life span. */
 .ui.held :is(.chat, .chat *, .hint, .hint *, .speech, .speech *, .pop, .pop *, .card-layer *) { animation-play-state: paused !important; }
@@ -303,5 +360,5 @@
   .ui *, .ui *::before { transition: none !important; }
   .ui :is(.wob, .drip, .throb, .logo-eyes, .logo, .menu, .tear, .buzz, .dots circle, .panel, .hud-double, .total em, .pause-card, header, .receipt-wrap, .his-phone, .hud-lives *, .bump, .hud-power, .boss-face, .chat-head, .bubble, .typing i, .speech-in, .hint p, .tag, .jump-toast, .outfit, .outfit-art, .outfit-show, .outfit-card h2, .outfit-card p, .spin, .half, .versus, .boss-name) { animation: none !important; }
   .ui .bubble { animation: show .01s calc(var(--i) * .95s + .25s) both !important; }
-  .ui .pop.on b { animation: none; }
+  .ui .pop.on b, .ui :is(.phone, .foe-slab, .phone-ban, .phone-dots i, .fresh-last) { animation: none !important; } .ui .fresh { animation: phone-gap .55s both; }
 }

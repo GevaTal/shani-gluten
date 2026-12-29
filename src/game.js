@@ -6,23 +6,23 @@ import { newRunner, press, stepRunner, EV, FLY_Y, heroHi, heroLo, touches, overX
 import { buildWorld, buildEndless, KINDS, TUTORIAL_SEC, ENDLESS_WORLD_M, rng } from './levels.js';
 import { createArena, createFight, BOSS_IDS } from './bossfight.js';
 import { createRig } from './camera.js';
+import { cleanMet, calm, newcomer, cardDepth, newChats, stepChats, lostText, CARD_SEC, CARD_SLOW, CARD_OUT, CARD_GUARD } from './jokes.js';
 
-const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, OUTFIT_SEC = 2.2, BLINK = 1.6, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CORN_MAX = 170;
+const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, OUTFIT_SEC = 2.2, BLINK = 1.7, HIT_SLOW = 0.3, HIT_SEC = 0.9, JOKE_SEC = 1.6, EASE_SEC = 0.2, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CORN_MAX = 170;
 const POWER_SEC = { stamp: 16, tahini: 9, megabean: 9, popcorn: 4.2, taami: CHOCO.sec }, ROCKET = 1.7;
-const TIP = { bagel: 'whip', flour: 'whip', croissant: 'whip', beer: 'whip', soy: 'whip', cake: 'whip', pretzel: 'jump', pizza: 'roll' }; // the key to show with a new foe
-const LINE = { faker: S.tips[2], burekas: S.tips[1], spaghetti: S.tips[3], waiter: S.hitBy.waiter };
 const MUSIC = ['kitchen', 'bakery', 'wedding'], SAVE = 'shani-gluten';
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
 
 export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   const { scene, camera, fin } = R, rig = createRig(R, fx), v = new THREE.Vector3(), v2 = new THREE.Vector3();
   const rand = opts.seed ? rng(opts.seed) : Math.random, save = { best: 0, ...load() }, store = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* private window: play on without saving */ } };
-  scene.add(hero.group); save.outfits = wardrobe(save.outfits); hero.setOutfit?.(wardrobe({ unlocked: [opts.outfit], current: opts.outfit }).unlocked.includes(opts.outfit) ? opts.outfit : save.outfits.current);
+  scene.add(hero.group); save.met = cleanMet(save.met, Object.keys(S.foes)); save.outfits = wardrobe(save.outfits); hero.setOutfit?.(wardrobe({ unlocked: [opts.outfit], current: opts.outfit }).unlocked.includes(opts.outfit) ? opts.outfit : save.outfits.current);
   const corn = M.createCornField(CORN_MAX), cornNode = corn.isObject3D ? corn : corn.group ?? corn.mesh; if (cornNode) scene.add(cornNode);
   const arena = createArena(scene, M), bosses = {};
   // what tests and the bot may read
-  const G = { state: 'title', paused: false, world: 0, endless: false, god: false, player: newRunner(), foes: [], picks: [], hits: [], log: { splats: 0, choco: 0, bosses: [] }, score: newScore(), lives: LIVES, fight: null, t: 0, rt: 0, dist: 0, travel: 0, speed: 0, lvl: null, power: null, shield: 0, made: 0 };
-  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatIn = 16, chatNo = 0, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0;
+  const G = { state: 'title', paused: false, world: 0, endless: false, god: false, player: newRunner(), foes: [], picks: [], hits: [], log: { splats: 0, choco: 0, bosses: [] }, score: newScore(), lives: LIVES, fight: null, t: 0, rt: 0, dist: 0, travel: 0, speed: 0, lvl: null, power: null, shield: 0, made: 0, card: null, chats: newChats(9) };
+  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatNo = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0;
+  const lost = { losses: 0, last: Number.isInteger(save.lastLost) ? save.lastLost : -1 };
   const timers = [], after = (sec, fn) => timers.push({ sec, fn }), me = () => G.player;
   const screen = (p) => toScreen(p, camera), choco = () => G.power?.kind === 'taami', mega = () => G.power?.kind === 'megabean';
   const pop = (text, p, style, dy = 0) => { const s = screen(p); if (s) ui.pop(text, clamp(s.x, 0.08, 0.92), clamp(s.y + dy, 0.12, 0.9), style); };
@@ -49,7 +49,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   // --- score and words
   function score(what, p, word) {
     const { got, step } = gain(G.score, what, choco() ? CHOCO.times : 1); const rush = choco(); if (what !== 'corn' && !rush) pop('+' + got, p, 'score', -0.05);
-    if (word) pop(word, p, what === 'near' ? 'near' : 'good', 0.02);
+    if (word && G.t > jokeTill) pop(word, p, what === 'near' ? 'near' : 'good', 0.02);
     if (step) { if (G.t > quietTill) ui.pop(S.combo[step], 0.5, 0.3, 'combo'); audio.sfx('combo', { pitch: 1 + step / 50 }); face('smug', 1.4); if (step >= 10) hero.act('cheer'); }
   }
   function setPower(kind) {
@@ -70,20 +70,26 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   const setBlink = (sec) => { blink = Math.max(blink, sec); hero.setBlink(true); };
   const safe = () => blink > 0 || me().fly || !(G.state === 'run' || G.state === 'boss');
   const slowmo = (k, sec) => { slow = k; slowLeft = sec; };
+  const tempo = () => slow + (1 - slow) * (1 - clamp(slowLeft / EASE_SEC, 0, 1)); // the last moment of slow motion eases back
 
   function hurt(kind) {
     if (safe()) return; G.hits.push({ kind, world: G.world, t: +G.rt.toFixed(1), boss: G.state === 'boss', ...(G.trace && { near: G.trace() }) });
     if (G.shield > 0) { G.shield = 0; hero.setShield(false); setBlink(1); audio.sfx('shield'); fx.burst('ring', at(1), { n: 1 }); fx.burst('bean', at(1), { n: 14 }); fx.shake(0.3); stop = 0.04; return; }
     setBlink(BLINK); dropCombo(G.score); hero.act('hit'); hero.setDough(1); doughLeft = 5; face('shock', 1.2); audio.sfx('hit'); audio.duck(0.5); stop = 0.07; aberr = 1; fx.shake(0.8); fx.burst('dough', at(1.1), { n: 22 });
-    if (G.fight) v.set(me().x + (me().x > 0 ? -1.7 : 1.7), 0.7, 0); else at(2.1); pop(S.hitBy[kind] ?? pick(S.hit), v, 'bad'); // beside her in a fight, so it never hides the boss if (kind === 'flour') flour = 1.5;
+    pop(S.hitBy[kind] ?? pick(S.hit), at(1.9), 'joke');
+    slowmo(HIT_SLOW, HIT_SEC); jokeTill = G.t + JOKE_SEC;
     if (G.god || tutorial > 0) return; // the first lesson is free
     G.lives--; if (G.lives <= 0) lose();
   }
   function result() { const sc = Math.round(G.score.points), isBest = sc > save.best; if (isBest) { save.best = sc; store(); } return { score: sc, best: save.best, isBest, corn: G.score.corn, splats: G.score.splats, combo: G.score.best, distance: Math.round(G.score.metres) }; }
   function lose() {
-    checkpoint(!!G.fight); G.state = 'over'; slowmo(0.35, 0.7); endPower(true); blink = 0; hero.setBlink(false); audio.music('over'); audio.sfx('over'); face('sad', 99); rig.go('over', 1.4); clearNear();
-    const o = pick(S.gameOver); after(1.4, () => { ui.showHud(false); G.fight?.end(); ui.screen('over', { ...result(), title: o.t, sub: o.s, tip: pick(S.tips), canContinue: !G.endless && (save.world > 0 || !!save.boss) }); });
+    checkpoint(!!G.fight); G.state = 'over'; dropCard(); slowmo(0.35, 0.7); endPower(true); blink = 0; hero.setBlink(false); audio.music('over'); audio.sfx('over'); face('sad', 99); rig.go('over', 1.4); clearNear();
+    const o = pick(S.gameOver), said = lostText(lost, S.phone.lost.length, rand); if (said >= 0) { save.lastLost = said; store(); }
+    const receipt = () => ui.screen('over', { ...result(), title: o.t, sub: o.s, tip: pick(S.tips), canContinue: !G.endless && (save.world > 0 || !!save.boss) });
+    after(1.75, () => { ui.showHud(false); G.fight?.end(); if (said >= 0) phone(S.phone.lost[said], true, receipt); else receipt(); }); // so late that the line of the last hit can be read
   }
+  /** All he sent in this world, then `last` typed out. then: what follows when she has blocked him. */
+  function phone(last, isLost, then) { if (!ui.foeCard) { then(); return; } phoneNext = then; ui.screen('phone', { threads: G.chats.threads, last, lost: isLost }); audio.sfx('chat'); }
   /** She lies down in peace: nothing big may stand near the camera behind the receipt. */
   function clearNear() {
     for (let i = G.foes.length - 1; i >= 0; i--) if (G.foes[i].z > LOSE_CLEAR) { dropFoe(G.foes[i].foe); G.foes.splice(i, 1); }
@@ -116,14 +122,22 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     while (next < lvl.items.length) {
       const i = lvl.items[next], d = lvl.pace.d(i.t); if (d - G.dist > (i.crowd && i.kind === 'foe' ? (G.foes.length < CROWD_MAX ? CROWD_VIEW : CROWD_NEAR) : VIEW)) break; next++;
       if (i.kind === 'corn') addCorn(i.x, i.y, d);
-      else if (i.kind === 'foe') { const k = KINDS[i.type]; G.foes.push({ foe: takeFoe(i), type: i.type, x0: i.x, x: i.x, y: 0, z: -VIEW, at: d, rush: 1 + (k.rush ?? 0), hp: M.FOES?.[i.type]?.hp ?? k.hp ?? 1, whip: k.by.includes('whip'), gone: false, lashed: -1, threat: -9, over: false, passed: false, near: null, shade: null }); }
+      else if (i.kind === 'foe') { const k = KINDS[i.type]; G.foes.push({ foe: takeFoe(i), type: i.type, x0: i.x, x: i.x, y: 0, z: -VIEW, at: d, rush: 1 + (k.rush ?? 0), hp: M.FOES?.[i.type]?.hp ?? k.hp ?? 1, whip: k.by.includes('whip'), gone: false, crowd: !!i.crowd, lashed: -1, threat: -9, over: false, passed: false, near: null, shade: null }); }
       else { const kind = i.kind === 'life' ? 'ricecake' : i.type; G.picks.push({ pick: takePick(kind), kind, x: i.x, at: d, z: -VIEW, taken: 0 }); }
     }
   }
-  function hint(type) {
-    const list = ui.isTouch ? S.controlsTouch : S.controls, row = { lanes: 0, jump: 1, roll: 2, whip: 3 }, basic = type in row;
-    if (!basic) { if (save.known?.includes(type)) return; save.known = [...(save.known ?? []), type]; store(); }
-    ui.hint(LINE[type] ?? list[row[TIP[type] ?? type]].join('  '));
+  /** Keys of the first lesson. New foes have their card instead. */
+  function hint(type) { const row = { lanes: 0, jump: 1, roll: 2, whip: 3 }[type]; if (row === undefined) return; hintNow = (ui.isTouch ? S.controlsTouch : S.controls)[row].join('  '); hintAt = G.t; ui.hint(hintNow); }
+  // --- entrance cards: the game almost stands still while she reads
+  function openCard(f) {
+    save.met = [...save.met, f.type]; store(); if (!ui.foeCard) return; G.card = { f, t: 0, out: -1 }; ui.hint(null); ui.chat(null); ui.foeCard(f.type); audio.sfx('faker', { pitch: 0.8 }); audio.duck(CARD_SEC);
+  }
+  function closeCard() { G.card.out = 0; ui.foeCard(null); audio.duck(0.01); if (G.t - hintAt < 2.5) ui.hint(hintNow); } // the key to press is still needed
+  function dropCard() { if (!G.card) return; G.card = null; ui.foeCard(null); rig.focus(null); }
+  /** Runs on the clock of the wall, not of the game. Returns how fast the game goes. */
+  function runCard(real) {
+    const c = G.card; if (!c) return 1; c.t += real; if (c.out >= 0) c.out += real; else if (c.t >= CARD_SEC) closeCard();
+    if (c.out >= CARD_OUT) { dropCard(); return 1; } const k = cardDepth(c.t, c.out); rig.focus(c.f, k); return 1 - (1 - CARD_SLOW) * k;
   }
   /** What she has passed shrinks, sinks and slides outwards at once, so nothing stands between her and the camera. */
   function stepAside(node, side, z) { const k = clamp((z - LEAVE) / (GONE - LEAVE), 0, 1); node.scale.setScalar(Math.max(0.02, 1 - k)); node.position.x += side * k * 1.6; node.position.y -= k * 0.8; }
@@ -174,9 +188,9 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   function setWorld(i) { if (worldNow !== i) { worldNow = i; worlds.set(i); origin = G.travel; } } // a world counts its own metres from its door
   /** world: 0..2 or 'endless'. where: 'start' | 'boss' */
   function begin(world, where = 'start', { points = 0, lives = LIVES, swing = false, card = true } = {}) {
-    epoch++; G.fight?.end(); G.fight = null; clearTrack(); G.endless = world === 'endless'; G.world = G.endless ? 0 : world; setWorld(G.world); worlds.boss(false); resetHero(me().lane);
-    G.lvl = G.endless ? buildEndless(rand) : buildWorld(G.world, rand); next = hintNo = 0; G.rt = 0; G.dist = 0; G.score = newScore(points); startScore = points; G.lives = lives; progress = 0; flour = aberr = 0; slow = 1; slowLeft = stop = 0; swapping = false; fakers = quietTill = wordAt = 0;
-    tutorial = !G.endless && G.world === 0 && where === 'start' ? TUTORIAL_SEC : 0; chatIn = tutorial ? 21 : 9; G.state = 'run'; G.paused = false;
+    epoch++; phoneNext = null; dropCard(); G.fight?.end(); G.fight = null; clearTrack(); G.endless = world === 'endless'; G.world = G.endless ? 0 : world; setWorld(G.world); worlds.boss(false); resetHero(me().lane);
+    G.lvl = G.endless ? buildEndless(rand) : buildWorld(G.world, rand); next = hintNo = 0; G.rt = 0; G.dist = 0; G.score = newScore(points); startScore = points; G.lives = lives; progress = 0; flour = aberr = 0; slow = 1; slowLeft = stop = 0; swapping = false; fakers = quietTill = wordAt = jokeTill = 0; hintAt = -9;
+    tutorial = !G.endless && G.world === 0 && where === 'start' ? TUTORIAL_SEC : 0; G.chats = newChats(tutorial ? 14 : 8); G.state = 'run'; G.paused = false;
     ui.screen('none'); ui.showHud(true); ui.bossBar(null); ui.speech(null); rig.go('play', swing ? 1.2 : 0.7); audio.music(MUSIC[G.world]); face('focus', 0.5);
     if (where === 'boss') { G.rt = G.lvl.sec; G.dist = G.lvl.pace.d(G.rt); next = G.lvl.items.length; startBoss(); return; }
     if (card && !G.endless) after(swing ? 0.9 : 0.2, () => ui.worldCard(G.world)); checkpoint(false);
@@ -190,20 +204,26 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     const { wardrobe: closet, won } = winOutfit(save.outfits, G.fight.id); save.outfits = closet; if (won) { store(); ui.outfitNew?.(won); }
     G.state = 'clear'; G.fight.end(); G.fight = null; worlds.boss(false); hero.act('cheer'); face('laugh', 3); audio.sfx('win'); if (G.world === 2) { win(); return; }
     ui.hint(S.worldClear[G.world]); const w = G.world + 1, keep = G.score, lives = Math.max(LIVES, G.lives);
-    const wait = won && ui.outfitNew ? OUTFIT_SEC : 0; after(1.7 + wait, () => { flash = 1.7; }); after(2 + wait, () => { begin(w, 'start', { points: Math.round(keep.points), lives }); const { combo, best, corn: c, splats, near, metres } = keep; Object.assign(G.score, { combo, best, corn: c, splats, near, metres }); });
+    const wait = won && ui.outfitNew ? OUTFIT_SEC : 0, points = Math.round(keep.points);
+    const go = () => { begin(w, 'start', { points, lives, swing: true }); flash = 1.7; const { combo, best, corn: c, splats, near, metres } = keep; Object.assign(G.score, { combo, best, corn: c, splats, near, metres }); };
+    after(2 + wait, () => {
+      epoch++; clearTrack(); endPower(true); G.state = 'phone'; Object.assign(save, { world: w, boss: false, score: points }); store(); // she may close the page here: the boss stays beaten
+      ui.showHud(false); rig.go('title', 1); audio.music('title'); face('smile', 0); phone(S.phone.after[G.world], false, go);
+    });
   }
   function win() {
     G.state = 'win'; Object.assign(save, { won: true, world: 0, boss: false, score: 0 }); store(); endPower(true); clearTrack(); rig.go('win', 1.8); audio.music('win'); after(1.6, () => { ui.showHud(false); ui.screen('win', result()); });
     const party = () => { fx.burst('confetti', v.set((rand() - 0.5) * 5, 4.2, -1.5), { n: 50 }); after(1.3, party); }; party();
   }
   function title() {
-    epoch++; G.fight?.end(); G.fight = null; clearTrack(); resetHero(); G.state = 'title'; G.paused = false; G.speed = 0; slow = 1; slowLeft = 0; flour = aberr = 0; worlds.boss(false); setWorld(0); rig.go('title', rig.mode === 'title' ? 0 : 1); audio.music('title'); face('smile', 0);
+    epoch++; phoneNext = null; dropCard(); G.fight?.end(); G.fight = null; clearTrack(); resetHero(); G.state = 'title'; G.paused = false; G.speed = 0; slow = 1; slowLeft = 0; flour = aberr = 0; worlds.boss(false); setWorld(0); rig.go('title', rig.mode === 'title' ? 0 : 1); audio.music('title'); face('smile', 0);
     ui.showHud(false); ui.speech(null); ui.bossBar(null); ui.screen('title', { best: save.best, endless: !!save.won, canContinue: save.world > 0 || !!save.boss, outfits: save.outfits });
   }
 
   // --- keys
   const playing = () => !G.paused && ['run', 'boss', 'bossDie', 'clear'].includes(G.state);
-  function act(a) { if (a === 'pause') { if (G.paused) resume(); else pause(); } else if (playing()) events(press(me(), a), a); }
+  /** Returns true if the press only closed a card: the same finger must then do nothing more. */
+  function act(a) { if (a === 'pause') { if (G.paused) resume(); else pause(); } else if (G.card && G.card.out < 0 && playing()) { if (G.card.t > CARD_GUARD) closeCard(); return true; } else if (playing() && a !== 'any') events(press(me(), a), a); }
   function events(ev, a) {
     if (!ev) return; if (ev & EV.LANE) { hero.act(a === 'left' ? 'laneL' : 'laneR'); audio.sfx('lane', { pan: a === 'left' ? -0.4 : 0.4 }); }
     if (ev & EV.JUMP) audio.sfx('jump'); if (ev & EV.ROLL) audio.sfx('roll'); if (ev & EV.LAND) { hero.act('land'); audio.sfx('land'); } if (ev & EV.WHIP) { crack(); lashNo++; }
@@ -223,11 +243,12 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     after(0.25, () => { G.world = w; setWorld(w); swapping = false; audio.music(MUSIC[w]); ui.worldCard(w); });
   }
 
+  const nextThread = () => S.chats[chatNo++ % S.chats.length].map((l) => l.replace('{c}', G.score.corn));
   /** One small step of the rules. */
   function step(dt) {
     G.t += dt; const r = me(), run = epoch;
     for (let i = timers.length - 1; i >= 0; i--) { timers[i].sec -= dt; if (timers[i].sec <= 0) { const { fn } = timers[i]; timers.splice(i, 1); fn(); if (epoch !== run) return; } }
-    if (G.state === 'title' || G.state === 'win' || G.state === 'over') {
+    if (['title', 'win', 'over', 'phone'].includes(G.state)) {
       stepRunner(r, dt); G.speed = damp(G.speed, 0, 4, dt); G.dist += G.speed * dt; G.travel += G.speed * dt;
       for (const f of G.foes) f.z = (G.dist - f.at) * f.rush; for (const p of G.picks) p.z = G.dist - p.at; for (const c of corns) if (c.on) c.z = G.dist - c.at; return;
     }
@@ -241,23 +262,25 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     trackFoes(r); if (G.state === 'over') return; trackGoods(r, dt); sneezes(r); G.fight?.step(dt, r, safe); if (epoch !== run || G.state !== 'run') return;
     progress = G.endless ? (G.score.metres % ENDLESS_WORLD_M) / ENDLESS_WORLD_M : clamp(G.rt / G.lvl.sec, 0, 1);
     if (G.endless) endlessWorld(); else if (G.rt > G.lvl.sec && !r.fly) { startBoss(); return; }
-    chatIn -= dt; if (chatIn <= 0 && (G.endless || G.rt < G.lvl.sec - 5)) { chatIn = 15 + rand() * 5; ui.chat(S.chats[chatNo++ % S.chats.length].map((l) => l.replace('{c}', G.score.corn))); audio.sfx('chat'); }
+    if (G.card || r.fly || choco()) return; const slowed = slowLeft > 0 || G.t < jokeTill, f = slowed ? null : newcomer(G.foes, save.met, G.speed); if (f) { openCard(f); return; }
+    const line = stepChats(G.chats, dt, !slowed && calm(G.lvl.items, G.rt, G.lvl.sec, save.met), nextThread); if (line) { ui.chat([line]); audio.sfx('chat'); }
   }
 
   /** One picture's worth of time; real = seconds on the clock. */
   function update(real) {
     if (G.paused) { drawHud(); return; }
     if (slowLeft > 0 && (slowLeft -= real) <= 0) slow = 1;
-    let dt = real * slow; if (stop > 0) { stop -= real; dt = 0; }
+    const read = !!G.card; let dt = real * tempo() * runCard(real); if (stop > 0) { stop -= real; dt = 0; }
     const from = G.travel; for (let left = dt; left > 1e-6; left -= SUB) step(Math.min(SUB, left));
-    const moved = G.travel - from, r = me(), show = G.state === 'title' || G.state === 'win' || G.state === 'over', soft = dt || real * 0.25;
-    const s = G.state === 'title' ? 'idle' : G.state === 'win' ? 'dance' : G.state === 'over' ? 'sad' : r.fly ? 'fly' : r.roll > 0 ? 'roll' : r.air ? 'jump' : G.state === 'boss' ? 'boss' : 'run'; if (s !== heroState) { heroState = s; hero.set(s); if (faceLeft > 0) hero.face(faceNow); }
+    const moved = G.travel - from, r = me(), show = G.state === 'title' || G.state === 'win' || G.state === 'over' || G.state === 'phone', soft = read ? real : dt || real * 0.25;
+    const s = G.state === 'title' || G.state === 'phone' ? 'idle' : G.state === 'win' ? 'dance' : G.state === 'over' ? 'sad' : r.fly ? 'fly' : r.roll > 0 ? 'roll' : r.air ? 'jump' : G.state === 'boss' ? 'boss' : 'run'; if (s !== heroState) { heroState = s; hero.set(s); if (faceLeft > 0) hero.face(faceNow); }
     yaw = damp(yaw, show ? (G.state === 'over' ? Math.PI * 0.86 : Math.PI - 0.12) : 0, 7, soft); hero.group.rotation.y = yaw; hero.group.position.set(r.x, r.y, 0); hero.update(dt, G.t, { speed: G.speed });
     if (ribbon > 0 && (ribbon -= dt) <= 0) fx.trail(hero.whipTip, false);
     if (faceLeft > 0 && (faceLeft -= dt) <= 0) hero.face(G.state === 'win' ? 'laugh' : choco() ? 'laugh' : 'focus'); if (doughLeft > 0) { doughLeft -= dt; hero.setDough(clamp(doughLeft / 4, 0, 1)); }
     for (const f of G.foes) { f.foe.group.position.set(f.x0 + (f.foe.offX || 0), f.foe.offY || 0, f.z); f.foe.update(dt, G.t, { z: f.z, heroX: r.x }); detail(f); if (f.z > LEAVE) stepAside(f.foe.group, f.x < r.x ? -1 : 1, f.z); }
     for (const p of G.picks) { p.pick.group.position.set(p.x, 0, p.z); p.pick.update(dt, G.t); if (p.z > LEAVE && !p.taken) stepAside(p.pick.group, p.x < r.x ? -1 : 1, p.z); }
-    for (let i = 0; i < CORN_MAX; i++) { const c = corns[i]; if (c.on) corn.set(i, c.x, c.y, c.z); } corn.commit(G.t); G.fight?.look(dt, G.t);
+    const sink = G.card ? cardDepth(G.card.t, G.card.out) * 3.5 : 0; // the corn dives under the road while a new foe is shown, so it never hides his face
+    for (let i = 0; i < CORN_MAX; i++) { const c = corns[i]; if (c.on) corn.set(i, c.x, c.y - sink, c.z); } corn.commit(G.t); G.fight?.look(dt, G.t);
     worlds.update(dt, G.t, G.travel - origin, G.speed); worlds.pulse(audio.beat || 0); if (G.fight && worlds.lamps) for (const l of worlds.lamps) l.intensity *= BOSS_LAMP; // the hopping lamps wash out a big pale boss
     fx.speedLines(r.fly || choco() ? 1 : clamp((G.speed - 15) / 9, 0, 0.6)); fx.update(real, { scroll: moved }); rig.update(soft, { x: r.x, y: r.y, roll: r.roll > 0, speed: G.speed, fly: r.fly });
     const want = choco() ? 1 : G.state === 'boss' ? 0.7 + 0.3 * (G.fight?.rate ?? 0) : show ? 0.3 : 0.35 + 0.45 * clamp((G.speed - 12) / 9, 0, 1) + Math.min(0.2, G.score.combo / 100); if (Math.abs(want - intensity) > 0.04) { intensity = want; audio.intensity(want); }
@@ -268,6 +291,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   // --- menus
   const click = (fn) => () => { audio.sfx('click'); unpause(); fn(); }, swing = () => ({ swing: rig.mode === 'title' });
   ui.on('play', click(() => { ui.screen('intro'); }));
+  ui.on('phoneDone', click(() => { const go = phoneNext; phoneNext = null; go?.(); }));
   for (const e of ['next', 'skip']) ui.on(e, click(() => { save.seen = true; store(); begin(0, 'start', swing()); }));
   ui.on('continue', click(() => begin(save.world ?? 0, save.boss ? 'boss' : 'start', { points: save.score ?? 0, ...swing() })));
   ui.on('endless', click(() => begin('endless', 'start', swing())));

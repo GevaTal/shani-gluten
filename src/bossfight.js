@@ -30,7 +30,7 @@ export function createFight(g) {
   arena.hideAll(); pos.set(0, 0, BOSS_Z); boss.rage = 0; boss.group.visible = true; boss.group.scale.setScalar(BOSS_SIZE);
   /** Where the bubble's tail points: beside his cheek on wide windows, so it never hides the face; above the head on upright phones. */
   const headAt = () => { const tall = innerHeight > innerWidth, h = g.screen(head.set(pos.x + (tall ? 0 : 4.6), HEAD_Y[id] * BOSS_SIZE * (tall ? 1.16 : 0.84), pos.z)); return h ?? { x: 0.6, y: 0.3 }; };
-  const say = (line, sec = 2.4) => { const h = headAt(); ui.speech(line, h.x, h.y); speechLeft = sec; boss.say?.(sec); audio.sfx('voiceBoss', { pitch: { challah: 0.7, spagthulhu: 0.55, ex: 1 }[id] }); };
+  const say = (line, sec = 2.8) => { const h = headAt(); ui.speech(line, h.x, h.y); speechLeft = sec; boss.say?.(sec); audio.sfx('voiceBoss', { pitch: { challah: 0.7, spagthulhu: 0.55, ex: 1 }[id] }); };
   const any = (a) => a[Math.floor(g.rand() * a.length)];
   const mark = (lane, dur, good, shot) => { const m = arena.markers.find((k) => !k.on) ?? arena.markers[0]; m.on = true; m.t = 0; m.dur = dur; m.shot = shot; m.m.visible = true; m.m.position.x = laneX(lane); m.m.material.color.set(good ? 0x7dff4a : 0xff3a2a); return m; };
   function launch(type, lane, travel) {
@@ -50,7 +50,7 @@ export function createFight(g) {
   }
   function* script() {
     ui.bossCard(id); audio.sfx('bossEnter'); boss.group.visible = false; yield CARD_SEC; // the card covers everything first
-    boss.group.visible = true; const enter = boss.play('enter') || 2; yield enter * 0.45; say(text.enter, 2.4); yield Math.max(1.4, enter * 0.55);
+    boss.group.visible = true; const enter = boss.play('enter') || 2; yield enter * 0.45; say(text.enter); yield Math.max(1.4, enter * 0.55);
     ui.bossBar({ id, name: text.name, hp: 1 }); boss.play('idle'); ui.hint(S.bossHint); yield 0.7;
     for (let round = 0; ; round++) {
       const heat = clamp(hits / (max - 1), 0, 1), world = { challah: 0, spagthulhu: 1, ex: 2 }[id], travel = 1.15 - heat * 0.15 - world * 0.03, n = 2 + (hits > 0), gap = 0.72 - heat * 0.14 - world * 0.02;
@@ -60,7 +60,7 @@ export function createFight(g) {
         yield* volley(lanes, travel); yield gap;
       }
       if (world === 2 ? round % 2 === 0 : round > 0 || world > 0) { yield 0.35; yield* slam(); }
-      if (round % 2 === 0) { let k; do k = Math.floor(g.rand() * text.taunts.length); while (k === lastTaunt); lastTaunt = k; say(text.taunts[k]); if (hits < 2) { boss.play('taunt'); yield 0.9; } }
+      if (round % 2 === 0) { let k; do k = Math.floor(g.rand() * text.taunts.length); while (k === lastTaunt); lastTaunt = k; yield 0.5; say(text.taunts[k]); boss.play('taunt'); yield 2; } // the last throw is over, the next comes when the line is read
       yield 0.25; yield* volley([g.runner.lane], travel * 1.1, 'return'); let waited = 0; while (returnShot && waited < 4) { yield 0; waited += 1 / 60; }
       if (hp <= 0) return; yield 0.3;
     }
@@ -76,7 +76,7 @@ export function createFight(g) {
     k.on = false; k.s.group.visible = false; fx.trail?.(k.s.group, false); if (dying) return; hits++; hp--; boss.rage = clamp(hits / (max - 1), 0, 1);
     fx.burst('dough', k.s.group.position, { n: 26, scale: 1.5 }); fx.burst('stars', k.s.group.position, { n: 10 }); g.shake(0.6); g.freeze(0.06); audio.sfx('bossHurt'); g.score('bossHit', k.s.group.position); ui.bossBar({ id, name: text.name, hp: Math.max(0, hp / max) });
     if (hp <= 0) { co = death(); wait = 0; return; }
-    const sec = boss.play('hurt') || 0.9; say(any(text.hurt), 1.6); lunge = 0.35; wait = Math.max(wait, Math.min(sec, 1.4) + 0.15);
+    const sec = boss.play('hurt') || 0.9; say(any(text.hurt), 2.2); lunge = 0.35; wait = Math.max(wait, Math.min(sec, 1.4) + 0.15);
   }
   return {
     id, get hp() { return hp; }, max, shots: arena.shots, get wave() { return wave; }, get dying() { return dying; }, waveBox: WAVE, waveV: WAVE_V, get time() { return time; }, get rate() { return clamp(hits / max, 0, 1); },

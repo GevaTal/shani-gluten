@@ -108,6 +108,7 @@ export const SCRIPT = [
   ['spaghetti', 'waiter', '*', 2, '!', 'cake', '+', 2, 3, '!'],
 ];
 export const PACE = [[12, 14.5], [14, 17.5], [17, 21]], WORLD_SEC = 70, TUTORIAL_SEC = 20;
+/** A breather ends with 9 empty rows: long enough to read one line of his. */
 /** Empty rows between patterns: less air as it gets wilder, never less than 1 s. */
 const AIR = [7, 6, 5];
 
@@ -158,8 +159,8 @@ export function buildWorld(w, rand = Math.random) {
   const step = (s) => {
     if (s === 'tutorial') { for (const l of TUTORIAL) { T.add(l.p, { hint: l.hint }); T.skip(6); } return; }
     if (s === '!') { T.add(RUSH[w][rushes++], { crowd: true }); T.skip(AIR[0]); return; }
-    if (s === '*') { T.add(T.draw(REST, 'rest')); T.skip(5); return; }
-    if (s === '+') { T.add(T.draw(REST, 'rest').replace('*', '+')); T.skip(5); return; }
+    if (s === '*') { T.add(T.draw(REST, 'rest')); T.skip(9); return; }
+    if (s === '+') { T.add(T.draw(REST, 'rest').replace('*', '+')); T.skip(9); return; }
     if (INTRO[s]) { T.add(INTRO[s], { hint: s }); seen.add(s); T.skip(AIR[0]); return; }
     let fit = known(pool.filter(([tier]) => tier === s), seen); if (!fit.length) fit = known(POOL.flat().filter(([tier]) => tier === s), seen); // early in a world few of its own fit
     T.add(T.draw(fit, 'p' + s + '-' + fit.length)[1]); T.skip(AIR[s - 1]);

@@ -226,7 +226,7 @@ export function createUI(root, S) {
   // Life ends by animation, not by timer, so a paused game also holds these.
   const endWith = (node, name) => node.addEventListener('animationend', (e) => { if (e.target === node && e.animationName === name) node.classList.remove('on'); });
   endWith(chat, 'chat-life'); endWith(hint, 'hint-life'); endWith(speech, 'speech-life');
-  card.addEventListener('animationend', (e) => { if (e.animationName === 'card-life') card.replaceChildren(); });
+  card.addEventListener('animationend', (e) => { if (e.animationName === 'card-life' || e.animationName === 'foe-bye') card.replaceChildren(); });
 
   // --- building blocks
   const button = (action, label, kind = '', extra = '') => `<button class="btn ${kind}" data-do="${action}" ${extra}><span>${label}</span></button>`;
@@ -236,6 +236,7 @@ export function createUI(root, S) {
     return `<button class="outfit" data-do="outfit" data-id="${id}" ${open ? `aria-pressed="${id === worn}"` : 'aria-disabled="true"'} aria-label="${S.outfits[id]}${open ? '' : ', ' + S.outfitLocked[id]}">${outfitArt(id)}${open ? `<i class="worn">${icon('stamp')}</i>` : icon('lock')}<span>${open ? S.outfits[id] : S.outfitLocked[id]}</span></button>`; }).join('')}</div></div>`;
   const receipt = (d) => `<div class="receipt-wrap"><section class="receipt"><h3>${S.title}</h3><dl>${[[S.corn, d.corn], [S.splats, d.splats], [S.bestCombo, d.combo], [S.best, d.best]].map(([k, v]) => `<div><dt>${k}</dt><i></i><dd>${num(v)}</dd></div>`).join('')}</dl><div class="total"><span>${S.score}${d.isBest ? `<em>${S.best}!</em>` : ''}</span><b>${num(d.score)}</b></div><div class="barcode"></div></section></div>`;
   const endFace = (mood) => svg(200, 200, burst(100, 104, 98, 82, C.bean, 18, 6) + at(100, 118, shaniHead(mood), 0.93));
+  const phoneLine = (text) => `<p class="phone-line" dir="auto">${text}</p>`;
   const SCREENS = {
     loading: () => `<div class="loading"><div class="loading-label"><b>${S.loading}</b>${beanBar('big')}</div></div>`,
     title: (d) => `<div class="stage title"><header>${logo(S)}<p class="tagline">${S.tagline}</p></header><nav class="menu">${button('play', S.play, 'primary')}
@@ -244,6 +245,11 @@ export function createUI(root, S) {
     intro: () => `<div class="intro"><div class="panels" data-do="advance">${S.intro.map((p, i) => `<figure class="panel" style="--i:${i}"><div class="frame">${PANELS[p.art](S)}</div><figcaption>${p.text}</figcaption></figure>`).join('')}</div><nav class="intro-nav">${button('skip', S.skip, 'plain small')}${button('advance', S.next, 'primary')}</nav></div>`,
     pause: () => `<div class="scrim"></div><div class="stage center"><div class="pause-card"><div class="pause-art">${icon('rice')}</div><h2>${S.paused}</h2><nav class="menu">${button('resume', S.resume, 'primary')}<div class="menu-row">${button('again', S.again, 'yellow small')}${button('home', S.home, 'plain small')}</div></nav>${settings()}${controls()}</div></div>`,
     over: (d) => `<div class="scrim side"></div><div class="stage end over"><header><div class="end-face">${endFace('dazed')}</div><div><h2>${d.title ?? S.gameOver[0].t}</h2><p>${d.sub ?? S.gameOver[0].s}</p></div></header>${receipt(d)}<nav class="menu">${button(d.canContinue ? 'continue' : 'again', d.canContinue ? S.cont : S.again, 'primary')}<div class="menu-row">${d.canContinue ? button('again', S.again, 'yellow small') : ''}${button('home', S.home, 'plain small')}</div></nav>${d.tip ? `<p class="tip">${d.tip}</p>` : ''}</div>`,
+    phone: (d) => { const lines = d.threads.flat(); return `<div class="scrim"></div><div class="stage phone-stage" data-do="fill"><header><h2>${S.phone.title}<em>${num(lines.length + d.last.length)}</em></h2><div class="phone-reader">${endFace(d.lost ? 'dazed' : 'smug')}</div></header>
+      <section class="phone"><div class="phone-head"><i class="phone-face">${bossFace('ex', d.lost ? 'flirt' : 'cry')}${svg(100, 100, line('M22,78 L78,22', C.ink, 24) + line('M22,78 L78,22', C.pink, 14), 'phone-ban')}</i><div><b>${S.chatName}</b><small>${S.phone.typing}</small></div></div>
+        <div class="phone-scroll"><div class="phone-list">${d.threads.filter((t) => t.length).map((t) => `<div class="phone-thread">${t.map((m) => phoneLine(m)).join('')}</div>`).join('')}<div class="phone-thread new"></div></div></div>
+        <i class="glass">${svg(120, 150, crumbs([[20, 126, 9], [44, 138, 6], [14, 98, 5], [66, 130, 4], [34, 112, 4], [88, 141, 7]]))}</i><i class="glass top">${svg(90, 60, crumbs([[18, 20, 6], [40, 34, 4], [62, 16, 5]]))}</i></section>
+      <nav class="menu">${button('block', S.phone.block, 'primary')}</nav></div>`; },
     win: (d) => `<div class="scrim side"></div><div class="stage end win"><header><div class="end-face">${endFace('laugh')}</div><div><h2>${d.title ?? S.win.t}</h2><p>${d.sub ?? S.win.s}</p></div></header>${receipt(d)}
       <section class="his-phone"><div class="his-head"><i>${svg(170, 200, at(85, 118, shaniHead('smug')))}</i><b>${S.title.split(' ')[0]}</b></div><i class="his-face">${svg(230, 260, shape('M22,262 C28,214 70,200 92,196 H138 C160,200 202,214 208,262Z', EMERALD, 7) + shape('M92,196 H138 L115,250Z', C.dough, 5) + line('M92,198 L115,248 L138,198', SATIN, 7) + at(115, 126, exHead('cry'), 0.86), 'face')}</i>${S.win.last.slice(0, -1).map((m) => `<p class="sent">${m}<s>✓</s></p>`).join('')}<small>${S.win.last.at(-1)}</small></section>
       <p class="tip">${S.win.end}</p><nav class="menu">${button('endless', S.endless, 'primary')}<div class="menu-row">${button('again', S.again, 'yellow small')}${button('home', S.home, 'plain small')}</div></nav></div>`,
@@ -257,20 +263,42 @@ export function createUI(root, S) {
     if (b.ariaDisabled === 'true') { restart(b, 'no'); return; } if (b.ariaPressed === 'true') return;
     screenEl.querySelectorAll('.outfit[aria-pressed]').forEach((o) => o.setAttribute('aria-pressed', String(o === b))); restart(b, 'yes'); emit('outfit', b.dataset.id);
   }
+  // --- the phone: messages are typed one by one; the end of each CSS animation starts the next step
+  let phone = null;
+  const phoneNew = () => $('.phone-thread.new', screenEl);
+  function typeNext() {
+    if (!phone.queue.length) { phone.step = 'read'; openedAt = performance.now(); $('.phone', screenEl).classList.remove('typing-now'); return; }
+    phoneNew().insertAdjacentHTML('beforeend', `<div class="phone-line phone-dots" style="--dur:${(0.6 + phone.queue[0].length * 0.022).toFixed(2)}s"><i></i><i></i><i></i></div>`);
+  }
+  function phoneStep(name) {
+    if (name === 'phone-typing') { $('.phone-dots', screenEl).remove(); phoneNew().insertAdjacentHTML('beforeend', phoneLine(phone.queue.shift())); phoneNew().lastChild.classList.add(phone.queue.length ? 'fresh' : 'fresh-last'); if (!phone.queue.length) typeNext(); }
+    else if (name === 'phone-gap') typeNext();
+    else if (name === 'phone-bye' && phone.step === 'blocked') { phone.step = 'gone'; emit('phoneDone'); }
+  }
+  /** One press does one thing: fill in what is still typing, then block, then leave. */
+  function phonePress(onButton) {
+    if (phone.step === 'typing') { $('.phone-dots', screenEl)?.remove(); phoneNew().insertAdjacentHTML('beforeend', phone.queue.splice(0).map(phoneLine).join('')); $('.phone-scroll', screenEl).scrollTop = 0; typeNext(); }
+    else if (phone.step === 'read' && onButton) { phone.step = 'blocked'; openedAt = performance.now(); $('.phone-stage', screenEl).classList.add('blocked'); $('.btn span', screenEl).textContent = S.phone.blocked; }
+    else if (phone.step === 'blocked') phoneStep('phone-bye');
+  }
+  screenEl.addEventListener('animationend', (e) => { if (current === 'phone' && phone) phoneStep(e.animationName); });
+
   function act(action, b) {
+    if (action === 'fill' || action === 'block') { phonePress(action === 'block'); return; }
     if (action === 'outfit') { wear(b); return; }
     if (action === 'mute') { muted = !muted; paintSettings(); emit('mute', muted); return; }
     if (action === 'quality') { quality = quality === 'high' ? 'low' : 'high'; paintSettings(); emit('quality', quality); return; }
     if (action === 'advance') { if (introStep < S.intro.length - 1) { introStep++; paintIntro(); } else emit('next'); return; }
     emit(action);
   }
-  const tooSoon = () => ['over', 'win'].includes(current) && performance.now() - openedAt < SCREEN_GUARD_MS;
+  const tooSoon = () => ['over', 'win', 'phone'].includes(current) && performance.now() - openedAt < SCREEN_GUARD_MS;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (!b || (screenEl.contains(b) && tooSoon())) return; if (hud.contains(b)) b.blur(); act(b.dataset.do, b); });
   addEventListener('pointerdown', () => root.classList.remove('keys'), true);
   addEventListener('keydown', (e) => {
     root.classList.add('keys');
     if (current === 'none' || current === 'loading' || e.ctrlKey || e.metaKey || e.altKey) return;
     const list = [...screenEl.querySelectorAll('button')].filter((b) => b.offsetParent); if (!list.length) return;
+    if (current === 'phone' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { $('.phone-scroll', screenEl).scrollBy(0, e.code === 'ArrowUp' ? -90 : 90); e.preventDefault(); e.stopPropagation(); return; }
     const here = list.indexOf(document.activeElement); const step = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1 }[e.code]; // RTL: left is forward
     if (step) { list[here < 0 ? 0 : (here + step + list.length) % list.length].focus(); } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { if (!e.repeat && !tooSoon()) (list[here] ?? screenEl.querySelector('.primary') ?? list[0]).click(); } else return;
     e.preventDefault(); e.stopPropagation();
@@ -298,7 +326,8 @@ export function createUI(root, S) {
       current = name; openedAt = performance.now(); introStep = 0; screenEl.className = 'screen is-' + name; root.dataset.screen = name;
       screenEl.style.setProperty('--p', clamp(data.p ?? 0, 0, 1) * 100);
       if (screenEl.contains(document.activeElement)) document.activeElement.blur();
-      screenEl.innerHTML = SCREENS[name]?.(data) ?? ''; paintSettings(); if (name === 'intro') paintIntro();
+      if (name === 'phone') data = { threads: data.threads ?? [], last: data.last ?? [], lost: !!data.lost };
+      screenEl.innerHTML = SCREENS[name]?.(data) ?? ''; if (name === 'phone') { phone = { step: 'typing', queue: [...data.last] }; $('.phone', screenEl).classList.add('typing-now'); typeNext(); } paintSettings(); if (name === 'intro') paintIntro();
       root.classList.toggle('held', name === 'pause');
       if (!['none', 'pause'].includes(name)) { [chat, speech, hint].forEach((n) => n.classList.remove('on')); card.replaceChildren(); popPool.forEach((p) => (p.className = 'pop')); }
       screenEl.querySelector('.primary')?.focus({ preventScroll: true });
@@ -324,9 +353,12 @@ export function createUI(root, S) {
     worldCard(i) { const w = S.worlds[i]; if (w) card.innerHTML = `<div class="world-card w${i}"><div class="tag"><div class="world-art">${WORLD_ART[i]()}</div><div class="world-text"><h2>${w.name}</h2><p>${w.sub}</p></div></div></div>`; },
     bossCard(id) { const b = S.bosses[id]; if (b) card.innerHTML = `<div class="boss-card b-${id}"><div class="half hers">${shaniBust('brave')}</div><div class="half his">${bossBust[id]()}</div><div class="slash"></div><div class="versus">${svg(160, 160, burst(80, 80, 76, 56, C.corn))}<b>${S.title.split(' ')[1]}</b></div><div class="boss-name"><h2>${b.name}</h2><p>${b.sub}</p></div></div>`; },
     outfitNew(id) { if (OUTFIT_ART[id]) card.innerHTML = `<div class="outfit-card"><div class="outfit-show">${svg(300, 300, `<g class="spin">${burst(150, 150, 148, 108, C.corn, 16, 7)}</g>`)}${outfitArt(id)}</div><h2>${S.outfitNew}</h2><p>${S.outfits[id]}</p></div>`; },
+    /** x, y is the point (0..1). Style 'joke': a long line on a sticker that sits above the point. */
     pop(text, x, y, style = 'score') {
+      if (style === 'joke') popPool.forEach((p) => { if (p.classList.contains('joke')) p.className = 'pop'; }); // one joke at a time
       const p = popPool[popNext++ % popPool.length], b = p.firstChild; b.textContent = text; b.dir = /[֐-׿]/.test(text) ? 'rtl' : 'ltr'; p.className = 'pop'; // measured, so a long line stays on screen
       const W = root.clientWidth, half = Math.min(b.offsetWidth * (style === 'combo' ? 1.5 : 1.1), W - 16) / 2;
+      if (style === 'joke') { p.classList.add('joke'); const H = root.clientHeight, w = p.offsetWidth / 2 + 16, h = p.offsetHeight; p.style.left = clamp(x * W, w, W - w) + 'px'; p.style.top = clamp(y * H - h - 14, H * 0.17, H - h - 16) + 'px'; p.classList.add('on'); return; }
       p.style.left = clamp(x * W, half + 8, W - half - 8) + 'px'; p.style.top = clamp(y, 0.12, 0.9) * 100 + '%'; p.classList.add('on', style);
     },
     chat(lines) {
@@ -339,6 +371,11 @@ export function createUI(root, S) {
       $('p', speech).textContent = text; speechAt = [x, y]; restart(speech, 'on'); speechSize = [speech.offsetWidth, speech.offsetHeight]; placeSpeech();
     },
     speechMove(x, y) { if (!speech.classList.contains('on')) return; speechAt = [x, y]; placeSpeech(); },
+    /** Entrance of a foe, from S.foes. Stays until foeCard(null). */
+    foeCard(kind) {
+      const old = $('.foe-card', card), text = S.foes[kind]; if (!text) { old?.classList.add('bye'); return; }
+      card.innerHTML = `<div class="foe-card"><i class="foe-lines"></i><div class="foe-slab"><h2>${text[0]}</h2><p class="foe-joke">${text[1]}</p><p class="foe-tip">${text[2]}</p></div></div>`;
+    },
     hint(text) { if (!text) { hint.classList.remove('on'); return; } hint.innerHTML = `<p></p>`; hint.firstChild.textContent = text; restart(hint, 'on'); },
   };
   paintSettings(); return ui;
