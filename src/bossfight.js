@@ -1,10 +1,10 @@
 // One boss fight. The fight is written as a script (a generator): each `yield n` waits n seconds of game time.
 import * as THREE from 'three';
 import { toon, ink, mesh, canvasTex, PAL, clamp, ease, laneX } from './shared/look.js';
-import { touches, whipReach } from './rules.js';
+import { touches, volleyPlan } from './rules.js';
 
 const SHOT_OF = { challah: 'roll', spagthulhu: 'meatball', ex: 'heart' }, BOSS_Z = -12, BOSS_SIZE = 1.38, REACH = 0.95, GONE_Z = 2.4;
-export const BOSS_HP = { challah: 4, spagthulhu: 4, ex: 5 }, BOSS_IDS = ['challah', 'spagthulhu', 'ex'];
+export const BOSS_HP = { challah: 4, spagthulhu: 4, ex: 5 }, HARD = { hp: 1, volleys: [0, 1, 1], travel: 0.86, gap: 0.78 }, BOSS_IDS = ['challah', 'spagthulhu', 'ex'];
 const HEAD_Y = { challah: 5.3, spagthulhu: 5.9, ex: 6.3 }, WAVE_V = 11, WAVE_FROM = 3, CARD_SEC = 2.4, WAVE = { w: 9, h: 0.6, d: 0.6, y: 0.3 };
 
 /** Things all fights share: shots, lane markers, the slam wave. Made once while loading. */
@@ -23,15 +23,15 @@ export function createArena(scene, M) {
   return { shots, markers, wave, tex, hideAll, showAll() { shots.forEach((s, i) => { s.s.group.visible = true; s.s.group.position.set((i % 7) - 3, 1, -12); }); markers.forEach((m) => { m.m.visible = true; }); wave.visible = true; wave.position.set(0, 0.2, -10); } };
 }
 
-/** g: the hands the game gives the fight: {S, ui, audio, fx, boss, id, arena, runner, hurt(kind), score(what,pos), pop, screen(pos), slowmo(scale,sec), shake, done(), mega(), rand} */
+/** g: the hands the game gives the fight: {S, ui, audio, fx, boss, id, arena, runner, hurt(kind), score(what,pos), pop, screen(pos), slowmo(scale,sec), shake, done(), mega(), rand, hard, line(key, list): the next thing to say from a list} */
 export function createFight(g) {
-  const { S, ui, audio, fx, boss, id, arena } = g, text = S.bosses[id], max = BOSS_HP[id], pos = boss.group.position, tmp = new THREE.Vector3(), head = new THREE.Vector3();
-  let hp = max, wait = 0, time = 0, wave = null, speechLeft = 0, returnShot = null, dying = false, over = false, hits = 0, lastTaunt = -1, texT = 0, lunge = 0;
+  const { S, ui, audio, fx, boss, id, arena } = g, text = S.bosses[id], max = BOSS_HP[id] + (g.hard ? HARD.hp : 0), pos = boss.group.position, tmp = new THREE.Vector3(), head = new THREE.Vector3();
+  let hp = max, wait = 0, time = 0, wave = null, speechLeft = 0, returnShot = null, dying = false, over = false, hits = 0, proud = false, texT = 0, lunge = 0;
   arena.hideAll(); pos.set(0, 0, BOSS_Z); boss.rage = 0; boss.group.visible = true; boss.group.scale.setScalar(BOSS_SIZE);
   /** Where the bubble's tail points: beside his cheek on wide windows, so it never hides the face; above the head on upright phones. */
   const headAt = () => { const tall = innerHeight > innerWidth, h = g.screen(head.set(pos.x + (tall ? 0 : 4.6), HEAD_Y[id] * BOSS_SIZE * (tall ? 1.16 : 0.84), pos.z)); return h ?? { x: 0.6, y: 0.3 }; };
   const say = (line, sec = 2.8) => { const h = headAt(); ui.speech(line, h.x, h.y); speechLeft = sec; boss.say?.(sec); audio.sfx('voiceBoss', { pitch: { challah: 0.7, spagthulhu: 0.55, ex: 1 }[id] }); };
-  const any = (a) => a[Math.floor(g.rand() * a.length)];
+  const line = (what) => g.line(`${id}.${what}`, text[what]), airClear = () => !wave && !arena.shots.some((s) => s.on);
   const mark = (lane, dur, good, shot) => { const m = arena.markers.find((k) => !k.on) ?? arena.markers[0]; m.on = true; m.t = 0; m.dur = dur; m.shot = shot; m.m.visible = true; m.m.position.x = laneX(lane); m.m.material.color.set(good ? 0x7dff4a : 0xff3a2a); return m; };
   function launch(type, lane, travel) {
     const k = arena.shots.find((s) => s.type === type && !s.on); if (!k) return null;
@@ -39,10 +39,10 @@ export function createFight(g) {
     k.on = true; k.back = false; k.t = 0; k.travel = travel; k.lane = lane; k.x0 = tmp.x; k.y0 = Math.max(1, tmp.y); k.z0 = tmp.z; k.v = -tmp.z / travel; k.y1 = 0.62; k.near = false; k.passed = false; k.x = tmp.x; k.y = k.y0; k.z = tmp.z;
     k.s.reset?.(); k.s.group.scale.setScalar(1); k.s.group.visible = true; k.s.group.position.copy(tmp); audio.sfx('bossThrow'); if (type === 'return') { returnShot = k; fx.trail?.(k.s.group, true, PAL.gold); } return k;
   }
-  /** One throw at some lanes: the markers show from the start of the arm swing. */
-  function* volley(lanes, travel, type = SHOT_OF[id]) {
-    const lead = (boss.release ?? 0.35); const types = lanes.map(() => (id === 'ex' && type === 'heart' && g.rand() < 0.4 ? 'rose' : type)); boss.play('throw', { shot: types[0] }); const marks = lanes.map((l) => mark(l, lead + travel, type === 'return', null)); yield lead;
-    lanes.forEach((l, i) => { marks[i].shot = launch(types[i], l, travel); });
+  /** One throw. plan: [{lane, at}], at = seconds after the first one leaves his hand. The markers show from the start of the arm swing. */
+  function* volley(plan, travel, type = SHOT_OF[id]) {
+    const lead = (boss.release ?? 0.35); const types = plan.map(() => (id === 'ex' && type === 'heart' && g.rand() < 0.4 ? 'rose' : type)); boss.play('throw', { shot: types[0] }); const marks = plan.map((p) => mark(p.lane, lead + p.at + travel, type === 'return', null)); yield lead; let gone = 0;
+    for (const [i, p] of plan.entries()) { if (p.at > gone) { yield p.at - gone; gone = p.at; } marks[i].shot = launch(types[i], p.lane, travel); }
   }
   function* slam() {
     const sec = boss.play('slam') || 1; yield boss.impact ?? sec * 0.55; g.shake(0.7); audio.sfx('slam'); fx.burst('flour', tmp.set(pos.x, 0.3, pos.z + 2.5), { n: 26, scale: 1.6 });
@@ -50,24 +50,27 @@ export function createFight(g) {
   }
   function* script() {
     ui.bossCard(id); audio.sfx('bossEnter'); boss.group.visible = false; yield CARD_SEC; // the card covers everything first
-    boss.group.visible = true; const enter = boss.play('enter') || 2; yield enter * 0.45; say(text.enter); yield Math.max(1.4, enter * 0.55);
+    boss.group.visible = true; const enter = boss.play('enter') || 2; yield enter * 0.45; say(line('enter')); yield Math.max(1.4, enter * 0.55);
     ui.bossBar({ id, name: text.name, hp: 1 }); boss.play('idle'); ui.hint(S.bossHint); yield 0.7;
     for (let round = 0; ; round++) {
-      const heat = clamp(hits / (max - 1), 0, 1), world = { challah: 0, spagthulhu: 1, ex: 2 }[id], travel = 1.15 - heat * 0.15 - world * 0.03, n = 2 + (hits > 0), gap = 0.72 - heat * 0.14 - world * 0.02;
+      const heat = clamp(hits / (max - 1), 0, 1), world = { challah: 0, spagthulhu: 1, ex: 2 }[id], travel = (1.15 - heat * 0.15 - world * 0.03) * (g.hard ? HARD.travel : 1), n = 2 + (hits > 0) + (g.hard ? HARD.volleys[world] : 0), gap = (0.72 - heat * 0.14 - world * 0.02) * (g.hard ? HARD.gap : 1);
       for (let i = 0; i < n; i++) { // most throws go at her lane, so standing still never works; the wilder ones close a second lane
+        if (g.hard) { yield* volley(volleyPlan(g.runner.lane, heat, world, g.rand), travel); yield gap; continue; }
         const own = g.runner.lane, first = g.rand() < 0.72 ? own : Math.floor(g.rand() * 3), lanes = [first];
         if (g.rand() < 0.15 + heat * 0.35 + world * 0.12) { let two = Math.floor(g.rand() * 2); if (two >= first) two++; lanes.push(two); }
-        yield* volley(lanes, travel); yield gap;
+        yield* volley(lanes.map((lane) => ({ lane, at: 0 })), travel); yield gap;
       }
       if (world === 2 ? round % 2 === 0 : round > 0 || world > 0) { yield 0.35; yield* slam(); }
-      if (round % 2 === 0) { let k; do k = Math.floor(g.rand() * text.taunts.length); while (k === lastTaunt); lastTaunt = k; yield 0.5; say(text.taunts[k]); boss.play('taunt'); yield 2; } // the last throw is over, the next comes when the line is read
-      yield 0.25; yield* volley([g.runner.lane], travel * 1.1, 'return'); let waited = 0; while (returnShot && waited < 4) { yield 0; waited += 1 / 60; }
+      yield 0.5; while (!airClear()) yield 0; // the last throw is over, the next comes when the line is read
+      if (proud) { proud = false; say(line('taunts'), 1.9); yield 1.9; }
+      say(line('taunts')); boss.play('taunt'); yield 2;
+      yield 0.25; yield* volley([{ lane: g.runner.lane, at: 0 }], travel * 1.1, 'return'); let waited = 0; while (returnShot && waited < 4) { yield 0; waited += 1 / 60; }
       if (hp <= 0) return; yield 0.3;
     }
   }
   function* death() {
     dying = true; g.fell(); for (const s of arena.shots) if (s.on) { fx.burst('crumbs', s.s.group.position, { n: 8 }); s.on = false; s.s.group.visible = false; } for (const m of arena.markers) { m.on = false; m.m.visible = false; } wave = null; arena.wave.visible = false;
-    ui.bossBar({ id, name: text.name, hp: 0 }); audio.sfx('bossDie'); audio.duck?.(1.5); g.slowmo(0.3, 1.3); g.shake(1); say(text.die, 3); const sec = boss.play('die') || 2.4;
+    ui.bossBar({ id, name: text.name, hp: 0 }); audio.sfx('bossDie'); audio.duck?.(1.5); g.slowmo(0.3, 1.3); g.shake(1); say(line('die'), 3); const sec = boss.play('die') || 2.4;
     for (let i = 0; i < 4; i++) { fx.burst(i % 2 ? 'dough' : 'crumbs', tmp.set(pos.x + (g.rand() - 0.5) * 3, 1.5 + g.rand() * 5, pos.z + 1.5), { n: 30, scale: 1.8 }); yield 0.16; }
     yield Math.max(0.6, Math.min(sec, 4) - 0.9); fx.burst('dough', tmp.set(pos.x, 2.5, pos.z + 1), { n: 50, scale: 2.4 }); fx.burst('stars', tmp, { n: 20, scale: 2 }); fx.burst('confetti', tmp.set(0, 4.5, -5), { n: 90, scale: 1.4 }); g.shake(0.8); ui.bossBar(null); boss.group.visible = false; yield 0.9; over = true; g.done();
   }
@@ -76,10 +79,12 @@ export function createFight(g) {
     k.on = false; k.s.group.visible = false; fx.trail?.(k.s.group, false); if (dying) return; hits++; hp--; boss.rage = clamp(hits / (max - 1), 0, 1);
     fx.burst('dough', k.s.group.position, { n: 26, scale: 1.5 }); fx.burst('stars', k.s.group.position, { n: 10 }); g.shake(0.6); g.freeze(0.06); audio.sfx('bossHurt'); g.score('bossHit', k.s.group.position); ui.bossBar({ id, name: text.name, hp: Math.max(0, hp / max) });
     if (hp <= 0) { co = death(); wait = 0; return; }
-    const sec = boss.play('hurt') || 0.9; say(any(text.hurt), 2.2); lunge = 0.35; wait = Math.max(wait, Math.min(sec, 1.4) + 0.15);
+    const sec = boss.play('hurt') || 0.9; say(line('hurt'), 2.2); lunge = 0.35; wait = Math.max(wait, Math.min(sec, 1.4) + 0.15);
   }
   return {
     id, get hp() { return hp; }, max, shots: arena.shots, get wave() { return wave; }, get dying() { return dying; }, waveBox: WAVE, waveV: WAVE_V, get time() { return time; }, get rate() { return clamp(hits / max, 0, 1); },
+    /** He took a life: he says something about it in the next breath. */
+    gloat() { proud = true; },
     win() { if (!dying) { hp = 0; co = death(); wait = 0; } },
     /** Her whip is live: anything to send back? Returns true if so. */
     whip(r) {

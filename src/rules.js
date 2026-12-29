@@ -65,6 +65,17 @@ export const chocoTargets = (foes) => foes.filter((f) => f.whip && !f.gone && f.
 // --- speed. Distance as an exact function of running time, so a pattern lands where the level says at any frame rate.
 export const pace = (v0, v1, sec) => { const k = (v1 - v0) / sec; return { v: (t) => (t < sec ? v0 + k * t : v1), d: (t) => (t < sec ? v0 * t + (k * t * t) / 2 : v0 * sec + (k * sec * sec) / 2 + v1 * (t - sec)) }; };
 
+// --- what a boss throws on a computer (hard): plain numbers, so a test can prove that every one has a way out. Returns [{lane, at}], at = seconds after the first one.
+/** heat: 0 fresh .. 1 almost beaten. Most go at her own lane. one, pair; twice: at her and then where she may flee; stairs: lane after lane; wall: all three, jump. */
+export function volleyPlan(own, heat, world, rand) {
+  const roll = rand(), aim = rand() < 0.75 ? own : Math.floor(rand() * 3), other = (l) => { const o = Math.floor(rand() * 2); return o >= l ? o + 1 : o; }, wild = heat * 0.5 + world * 0.08;
+  if (heat > 0 && roll < 0.05 + wild * 0.2) return [0, 1, 2].map((lane) => ({ lane, at: 0 }));
+  if (heat > 0 && roll < 0.12 + wild * 0.45) { const flip = rand() < 0.5; return [0, 1, 2].map((i) => ({ lane: flip ? 2 - i : i, at: i * 0.3 })); }
+  if (roll < 0.3 + wild * 0.7) return [{ lane: aim, at: 0 }, { lane: other(aim), at: 0.36 }];
+  if (roll < 0.5 + wild) return [{ lane: aim, at: 0 }, { lane: other(aim), at: 0 }];
+  return [{ lane: aim, at: 0 }];
+}
+
 // --- score
 export const COMBO_STEPS = [5, 10, 20, 35, 50], POINTS = { corn: 10, splat: 50, near: 25, bossHit: 500, life: 200, power: 100, dodgeFaker: 75 };
 export const COMBO_ADD = { corn: 0.2, splat: 1, near: 1, bossHit: 3, dodgeFaker: 1 };

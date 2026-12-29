@@ -101,16 +101,46 @@ export const RUSH = [
   ['.c. .!. .c. .c. 3 YIY 2 ZZZ 2 F.F 2 TTT 2 IYI 3 W.. .c. 4 ZTZ 2 III 2 Y.Y 2 TFT 2 ZZZ',
     '.c. .!. .c. .c. 3 IFI 2 YYY 2 AA. 3 TZT 2 III 3 ..W .c. 4 .AA 3 YTY 2 ZIZ 2 F.F 2 TTT'],
 ];
-// What happens in each world, in order. Numbers pick from the pool by how wild it is; '*' is a breather with a power-up, '+' one with a rice cake, '!' the chocolate rush.
+// What happens in each world, in order. Numbers pick from the pool by how wild it is; '*' is a breather with a power-up, '+' one with a rice cake.
+// '!' is a place for the chocolate rush. One of the two places in a world gets it, the other one gets a breather and a pattern.
+// New kinds stand at least 8 s apart (after the first lesson), because each one stops the game for a joke.
 export const SCRIPT = [
-  ['tutorial', '*', 'bagel', 1, '!', 'faker', 'flour', '+', 2, '!'],
-  ['croissant', 'pretzel', '*', 'pizza', 'burekas', '!', 'beer', '+', 'soy', 2, '!'],
-  ['spaghetti', 'waiter', '*', 2, '!', 'cake', '+', 2, 3, '!'],
+  ['tutorial', '*', 'bagel', 1, '!', 'faker', '+', 'flour', 2, '!'],
+  ['croissant', 1, 'pretzel', '*', 'pizza', 1, 'burekas', '!', 'beer', '+', 'soy', '!'],
+  ['spaghetti', '*', 'waiter', 2, 'cake', 2, '!', '+', 3, '!'],
 ];
+const CARD_AIR = 8.6; // seconds from one new kind to the next
 export const PACE = [[12, 14.5], [14, 17.5], [17, 21]], WORLD_SEC = 70, TUTORIAL_SEC = 20;
-/** A breather ends with 9 empty rows: long enough to read one line of his. */
 /** Empty rows between patterns: less air as it gets wilder, never less than 1 s. */
 const AIR = [7, 6, 5];
+/** On a computer (hard): faster, and from `from` seconds on less air and now and then a second foe in the row. more: the chance of that, growing towards the end of the world. fill: the chance that a long empty stretch gets a pair of foes she knows. */
+export const HARD = { pace: 1.1, from: [15, 0, 0], more: [0.25, 0.5, 0.6], air: 1, fill: [0.4, 0.8, 0.95] };
+const doubles = (k) => !k.wide && !k.sweep && !k.rush;
+/** A harder pattern: a row with one lone foe may get a second one like it, and long pauses are a row shorter. One lane stays free. */
+function harden(items, more, rand) {
+  const rows = new Map(); for (const i of items) if (i.kind === 'foe') rows.set(i.row, [...(rows.get(i.row) ?? []), i]);
+  for (const [row, foes] of rows) {
+    const f = foes[0]; if (foes.length > 1 || f.lanes > 1 || !doubles(KINDS[f.type]) || rand() >= more) continue;
+    const free = [0, 1, 2].filter((l) => l !== f.lane), lane = free[Math.floor(rand() * 2)]; items.push({ ...f, lane, x: laneX(lane) }); items = items.filter((i) => i.kind !== 'corn' || i.row !== row || i.lane !== lane);
+  }
+  return items;
+}
+
+const FILL_AIR = 1.1; // seconds free before and after such a pair
+/** A pair of known foes in each long stretch without any. The free lane is where a gift lies, if one is near. */
+function fillGaps(items, seen, from, chance, rand) {
+  const foes = items.filter((i) => i.kind === 'foe').sort((a, b) => a.t - b.t), out = [];
+  for (let n = 1; n < foes.length; n++) {
+    const a = foes[n - 1], b = foes[n], many = Math.floor((b.t - a.t) / FILL_AIR) - 1; if (many < 1 || a.crowd || KINDS[a.type].rush || KINDS[b.type].rush) continue;
+    for (let j = 1; j <= many; j++) {
+      const t = a.t + ((b.t - a.t) * j) / (many + 1); if (t < from || rand() >= chance) continue;
+      const know = Object.keys(KINDS).filter((k) => doubles(KINDS[k]) && (seen.has(k) || foes.some((f) => f.type === k && f.t < a.t + 0.01))), type = know[Math.floor(rand() * know.length)];
+      const gift = items.find((i) => (i.kind === 'power' || i.kind === 'life') && Math.abs(i.t - t) < 1.2), free = gift?.lane ?? Math.floor(rand() * 3);
+      for (const lane of [0, 1, 2]) if (lane !== free) { out.push({ row: 0, kind: 'foe', type, lane, lanes: 1, long: false, x: laneX(lane), y: 0, t }); items = items.filter((i) => i.kind !== 'corn' || i.lane !== lane || Math.abs(i.t - t) > 0.25); }
+    }
+  }
+  return [...items, ...out];
+}
 
 /** Pattern text -> [{row, kind:'foe'|'corn'|'power'|'life', type, lane, lanes, x, y}] and its length in rows. */
 export function parse(text, mirror = false) {
@@ -133,6 +163,11 @@ export function parse(text, mirror = false) {
 }
 export const kindsOf = (text) => [...new Set(parse(text).items.filter((i) => i.kind === 'foe').map((i) => i.type))];
 
+/** The kinds that are introduced in a world. */
+export const kindsAt = (w) => [...(w ? [] : ['baguette', 'toast', 'pita']), ...SCRIPT[w].filter((s) => INTRO[s])];
+
+const kindsBefore = (w) => SCRIPT.slice(0, w).flatMap((_, i) => kindsAt(i));
+
 /** Seeded random, so a run can be repeated. */
 export const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -142,8 +177,9 @@ const bagOf = (rand) => { const bags = new Map(); return (list, key) => { let b 
 function track(rand) {
   const items = [], hints = [], draw = bagOf(rand); let t = 0; // hints wait in their own line: in one line a hint would hold back the foes behind it
   return { items, hints, draw, get t() { return t; }, skip(rows) { t += rows * ROW; },
-    add(text, { hint, crowd = false, mirror = rand() < 0.5 } = {}) {
-      const { items: got, rows } = parse(text, mirror); const foe = got.find((i) => i.kind === 'foe');
+    /** more: see HARD; undefined: the pattern as it is written. */
+    add(text, { hint, crowd = false, mirror = rand() < 0.5, more } = {}) {
+      let { items: got, rows } = parse(more === undefined ? text : text.replace(/\b[5-9]\b/g, (n) => n - HARD.air), mirror); if (more !== undefined) got = harden(got, more, rand); const foe = got.find((i) => i.kind === 'foe');
       if (hint) hints.push({ t: Math.max(0.3, t + (foe && hint !== 'lanes' ? foe.row * ROW - 2.3 : 0)), kind: 'hint', type: hint });
       for (const i of got) items.push({ ...i, t: t + i.row * ROW, ...(i.kind === 'power' && !i.type && { type: draw(POWERS, 'power') }), ...(crowd && { crowd }) });
       t += rows * ROW;
@@ -152,35 +188,36 @@ function track(rand) {
 const known = (list, seen) => list.filter(([, p]) => kindsOf(p).every((k) => seen.has(k)));
 
 /** World 0..2 -> {items sorted by t, hints, sec, pace}. A foe at time t reaches her exactly t seconds into the run. */
-export function buildWorld(w, rand = Math.random) {
-  const T = track(rand), seen = new Set(['baguette', 'toast', 'pita']); for (let i = 0; i < w; i++) for (const s of SCRIPT[i]) if (INTRO[s]) seen.add(s);
-  T.skip(w ? 19 : 9); let rushes = 0;
+export function buildWorld(w, rand = Math.random, hard = false) {
+  const T = track(rand), seen = new Set(['baguette', 'toast', 'pita', ...kindsBefore(w)]);
+  T.skip(w ? 19 : 9); let rushes = 0, introAt = -99; const sweet = rand() < 0.5 ? 0 : 1, late = () => hard && T.t >= HARD.from[w], more = () => (late() ? HARD.more[w] * (0.4 + T.t / WORLD_SEC) : undefined), air = (n) => AIR[n] - (late() ? HARD.air : 0);
   const pool = w < 2 ? POOL[w] : POOL.flatMap((p, i) => p.filter(([tier]) => i === 2 || tier === 3));
   const step = (s) => {
     if (s === 'tutorial') { for (const l of TUTORIAL) { T.add(l.p, { hint: l.hint }); T.skip(6); } return; }
-    if (s === '!') { T.add(RUSH[w][rushes++], { crowd: true }); T.skip(AIR[0]); return; }
+    if (s === '!' && rushes++ !== sweet) { step(hard ? '+' : '*'); step(1); return; } // more foes, so one more rice cake
+    if (s === '!') { T.add(RUSH[w][sweet], { crowd: true }); T.skip(air(0)); return; }
     if (s === '*') { T.add(T.draw(REST, 'rest')); T.skip(9); return; }
     if (s === '+') { T.add(T.draw(REST, 'rest').replace('*', '+')); T.skip(9); return; }
-    if (INTRO[s]) { T.add(INTRO[s], { hint: s }); seen.add(s); T.skip(AIR[0]); return; }
+    if (INTRO[s]) { while (T.t - introAt < CARD_AIR) T.skip(1); introAt = T.t; T.add(INTRO[s], { hint: s }); seen.add(s); T.skip(AIR[0]); return; }
     let fit = known(pool.filter(([tier]) => tier === s), seen); if (!fit.length) fit = known(POOL.flat().filter(([tier]) => tier === s), seen); // early in a world few of its own fit
-    T.add(T.draw(fit, 'p' + s + '-' + fit.length)[1]); T.skip(AIR[s - 1]);
+    T.add(T.draw(fit, 'p' + s + '-' + fit.length)[1], { more: more() }); T.skip(air(s - 1));
   };
   const last = SCRIPT[w].length - 1; SCRIPT[w].forEach((s, i) => { if (i === last) while (T.t < WORLD_SEC - 14) step(3); step(s); });
-  T.items.sort((a, b) => a.t - b.t);
-  return { items: T.items, hints: T.hints, sec: T.t + 0.8, pace: pace(...PACE[w], WORLD_SEC) };
+  const before = new Set(kindsBefore(w)), items = hard ? fillGaps(T.items, before, Math.max(HARD.from[w], 8), HARD.fill[w], rand) : T.items; items.sort((a, b) => a.t - b.t);
+  return { items, hints: T.hints, sec: T.t + 0.8, pace: pace(...PACE[w].map((v) => v * (hard ? HARD.pace : 1)), WORLD_SEC) };
 }
 
 export const ENDLESS_WORLD_M = 700, ENDLESS_PACE = [13, 22, 200];
-/** Endless: more(untilT) adds patterns; wilder with time, with a breather and a power-up about each 20 s. */
-export function buildEndless(rand = Math.random) {
+/** Endless: more(untilT) adds patterns; wilder with time, with a breather and a power-up about each 20 s, and chocolate at every eighth. */
+export function buildEndless(rand = Math.random, hard = false) {
   const T = track(rand); T.skip(12); let rest = T.t + 14, cakes = 0, breaks = 0;
-  const lvl = { items: T.items, hints: T.hints, sec: Infinity, pace: pace(...ENDLESS_PACE),
+  const lvl = { items: T.items, hints: T.hints, sec: Infinity, pace: pace(...ENDLESS_PACE.map((v) => v * (hard ? HARD.pace : 1))),
     more(until) {
       while (T.t < until) {
-        if (T.t > rest && ++breaks % 4 === 0) { T.add(T.draw(RUSH.flat(), 'rush'), { crowd: true }); T.skip(AIR[0]); rest = T.t + 10; continue; }
+        if (T.t > rest && ++breaks % 8 === 0) { T.add(T.draw(RUSH.flat(), 'rush'), { crowd: true }); T.skip(AIR[0]); rest = T.t + 10; continue; }
         if (T.t > rest) { T.add(T.draw(REST, 'rest').replace('*', ++cakes % 3 === 0 ? '+' : '*')); T.skip(5); rest = T.t + 17; continue; }
         const wild = Math.min(1, T.t / 90), roll = rand(), tier = roll < 0.15 + wild * 0.45 ? 3 : roll < 0.6 + wild * 0.3 ? 2 : 1;
-        T.add(T.draw(POOL.flat().filter(([n]) => n === tier), 'e' + tier)[1]); T.skip(AIR[tier - 1]);
+        T.add(T.draw(POOL.flat().filter(([n]) => n === tier), 'e' + tier)[1], { more: hard ? wild * HARD.more[2] : undefined }); T.skip(AIR[tier - 1] - (hard ? HARD.air : 0));
       }
     } };
   lvl.more(20); return lvl;

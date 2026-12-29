@@ -28,7 +28,13 @@ export function stepChats(c, dt, quiet, next) {
   const thread = next(); c.threads.push(thread); c.in = CHAT_GAP; return quiet ? thread.reduce((a, b) => (b.length > a.length ? b : a)) : ''; // the longest line says most by itself
 }
 
-/** After a loss: which text he sends, or -1 for none. The phone comes on every second loss, never with the last text again. */
-export function lostText(mem, count, rand) {
-  if (mem.losses++ % 2) return -1; let i = Math.floor(rand() * count); if (i === mem.last) i = (i + 1) % count; mem.last = i; return i;
+// --- cards of known kinds
+export const AGAIN = 3, CARD_GAP = 8;
+/** Known kinds that get a card again in this world, with a joke she has not read: up to AGAIN, once she has met all of them, none that had a card in this game. here: the kinds of this world. fresh(kind): is a joke left? */
+export function comeBack(here, met, shown, fresh, rand) {
+  if (!here.every((k) => met.includes(k))) return []; const left = here.filter((k) => !shown.has(k) && fresh(k)), out = [];
+  while (left.length && out.length < AGAIN) out.push(...left.splice(Math.floor(rand() * left.length), 1)); return out;
 }
+
+/** His line for a hit: one about this kind while a new one is left, then those and the common ones by turns. */
+export const hitLine = (vary, kind, S, rand) => { const own = S.hitBy[kind]; return own && (vary.fresh('hitBy.' + kind, own.length) || rand() < 0.5) ? vary.pick('hitBy.' + kind, own) : vary.pick('hit', S.hit); };

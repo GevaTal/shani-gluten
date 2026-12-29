@@ -1,15 +1,16 @@
 // The game: states, the run, hits, score, powers, saving. Pictures and sound live in the other modules.
 import * as THREE from 'three';
-import { S, pick, setPlayer } from './shared/strings.js';
+import { S, setPlayer } from './shared/strings.js';
 import { clamp, damp, toScreen, PAL } from './shared/look.js';
 import { newRunner, press, stepRunner, EV, FLY_Y, heroHi, heroLo, touches, overX, whipReach, newScore, gain, dropCombo, HERO, LANE, CHOCO, harmless, chocoTargets } from './rules.js';
-import { buildWorld, buildEndless, KINDS, TUTORIAL_SEC, ENDLESS_WORLD_M, rng } from './levels.js';
+import { createVariety } from './shared/variety.js';
+import { buildWorld, buildEndless, KINDS, kindsAt, TUTORIAL_SEC, ENDLESS_WORLD_M, rng } from './levels.js';
 import { createArena, createFight, BOSS_IDS } from './bossfight.js';
 import { createRig } from './camera.js';
 import { createEditor, createStart, askedPlayer, whoPlays } from './editor.js';
 import { cleanPlayer, savedPlayer, playerFromLink, linkFor, DEFAULT } from './shared/player.js';
 import { analyse, photoOn } from './photo.js';
-import { cleanMet, calm, newcomer, cardDepth, newChats, stepChats, lostText, CARD_SEC, CARD_SLOW, CARD_OUT, CARD_GUARD } from './jokes.js';
+import { cleanMet, calm, newcomer, cardDepth, newChats, stepChats, comeBack, hitLine, CARD_GAP, CARD_SEC, CARD_SLOW, CARD_OUT, CARD_GUARD } from './jokes.js';
 
 const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, BLINK = 1.7, HIT_SLOW = 0.3, HIT_SEC = 0.9, JOKE_SEC = 1.6, EASE_SEC = 0.2, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CHEER = 1.1, PARTY = 3, CORN_MAX = 170;
 const POWER_SEC = { stamp: 16, tahini: 9, megabean: 9, popcorn: 4.2, taami: CHOCO.sec }, ROCKET = 1.7;
@@ -22,10 +23,16 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   scene.add(hero.group); save.met = cleanMet(save.met, Object.keys(S.foes)); delete save.outfits;
   const corn = M.createCornField(CORN_MAX), cornNode = corn.isObject3D ? corn : corn.group ?? corn.mesh; if (cornNode) scene.add(cornNode);
   const arena = createArena(scene, M), bosses = {};
+  const query = opts.query ?? new URLSearchParams(), hard = query.has('hard') ? query.get('hard') === '1' : !ui.isTouch;
   // what tests and the bot may read
-  const G = { state: 'title', paused: false, world: 0, endless: false, god: false, player: newRunner(), foes: [], picks: [], hits: [], log: { splats: 0, choco: 0, bosses: [] }, score: newScore(), lives: LIVES, fight: null, t: 0, rt: 0, dist: 0, travel: 0, speed: 0, lvl: null, power: null, shield: 0, made: 0, card: null, chats: newChats(9) };
-  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatNo = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0, who = null, newLook = false, turn = 0, gift = null, waiting = null;
-  const lost = { losses: 0, last: Number.isInteger(save.lastLost) ? save.lastLost : -1 };
+  const G = { state: 'title', paused: false, world: 0, endless: false, god: false, player: newRunner(), foes: [], picks: [], hits: [], hard, log: { splats: 0, choco: 0, bosses: [], lines: [], cards: [] }, score: newScore(), lives: LIVES, fight: null, t: 0, rt: 0, dist: 0, travel: 0, speed: 0, lvl: null, power: null, shield: 0, made: 0, card: null, chats: newChats(9) };
+  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0, who = null, newLook = false, turn = 0, gift = null, waiting = null;
+  // what was said is kept, so that nothing comes twice before everything was said. Saved once a second at most
+  let unsaved = false, savedAt = 0, losses = 0; const vary = createVariety(save.said, () => { unsaved = true; }, rand); save.said = vary.memo; delete save.lastLost;
+  for (const k of save.met) save.said['foe.' + k] ??= [0]; // saves from before there were more jokes
+  const keepSaid = (real) => { if ((savedAt += real) > 1 && unsaved) { savedAt = 0; unsaved = false; store(); } };
+  let shown = new Set(), again = [], lastCard = -99; // cards: the kinds of this game, those that come back in this world, when the last one was
+  const old = () => save.met.filter((k) => !again.includes(k)); // kinds that need no card now
   const timers = [], after = (sec, fn) => timers.push({ sec, fn }), me = () => G.player;
   const screen = (p) => toScreen(p, camera), choco = () => G.power?.kind === 'taami', mega = () => G.power?.kind === 'megabean';
   const pop = (text, p, style, dy = 0) => { const s = screen(p); if (s) ui.pop(text, clamp(s.x, 0.08, 0.92), clamp(s.y + dy, 0.12, 0.9), style); };
@@ -79,17 +86,17 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     if (safe()) return; G.hits.push({ kind, world: G.world, t: +G.rt.toFixed(1), boss: G.state === 'boss', ...(G.trace && { near: G.trace() }) });
     if (G.shield > 0) { G.shield = 0; hero.setShield(false); setBlink(1); audio.sfx('shield'); fx.burst('ring', at(1), { n: 1 }); fx.burst('bean', at(1), { n: 14 }); fx.shake(0.3); stop = 0.04; return; }
     setBlink(BLINK); dropCombo(G.score); hero.act('hit'); hero.setDough(1); doughLeft = 5; face('shock', 1.2); audio.sfx('hit'); audio.duck(0.5); stop = 0.07; aberr = 1; fx.shake(0.8); fx.burst('dough', at(1.1), { n: 22 });
-    pop(S.hitBy[kind] ?? pick(S.hit), at(1.9), 'joke');
+    pop(hitLine(vary, kind, S, rand), at(1.9), 'joke');
     slowmo(HIT_SLOW, HIT_SEC); jokeTill = G.t + JOKE_SEC;
     if (G.god || tutorial > 0) return; // the first lesson is free
-    G.lives--; if (G.lives <= 0) lose();
+    G.lives--; if (G.lives <= 0) lose(); else G.fight?.gloat();
   }
   function result() { const sc = Math.round(G.score.points), isBest = sc > save.best; if (isBest) { save.best = sc; store(); } return { score: sc, best: save.best, isBest, corn: G.score.corn, splats: G.score.splats, combo: G.score.best, distance: Math.round(G.score.metres) }; }
   function lose() {
     checkpoint(!!G.fight); G.state = 'over'; dropCard(); slowmo(0.35, 0.7); endPower(true); blink = 0; hero.setBlink(false); audio.music('over'); audio.sfx('over'); face('sad', 99); rig.go('over', 1.4); clearNear();
-    const o = pick(S.gameOver), said = lostText(lost, S.phone.lost.length, rand); if (said >= 0) { save.lastLost = said; store(); }
-    const receipt = () => ui.screen('over', { ...result(), title: o.t, sub: o.s, tip: pick(S.tips), canContinue: !G.endless && (save.world > 0 || !!save.boss) });
-    after(1.75, () => { ui.showHud(false); G.fight?.end(); if (said >= 0) phone(S.phone.lost[said], true, receipt); else receipt(); }); // so late that the line of the last hit can be read
+    const o = vary.pick('gameOver', S.gameOver), text = losses++ % 2 ? null : vary.pick('phone.lost', S.phone.lost); // he writes after every second loss
+    const receipt = () => ui.screen('over', { ...result(), title: o.t, sub: o.s, tip: vary.pick('tips', S.tips), canContinue: !G.endless && (save.world > 0 || !!save.boss) });
+    after(1.75, () => { ui.showHud(false); G.fight?.end(); if (text) phone(text, true, receipt); else receipt(); }); // so late that the line of the last hit can be read
   }
   /** All he sent in this world, then `last` typed out. then: what follows when she has blocked him. */
   function phone(last, isLost, then) { if (!ui.foeCard) { then(); return; } phoneNext = then; ui.screen('phone', { threads: G.chats.threads, last, lost: isLost }); audio.sfx('chat'); }
@@ -116,7 +123,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     f.gone = true; const p = f.foe.group.position, b = f.foe.box, big = b.w > 2 || b.h > 2.1, rush = choco(); f.foe.splat(me().x <= p.x ? 1 : -1); if (free) return; G.log.splats++;
     if (!rush) stop = 0.05; fx.shake(big ? 0.35 : 0.18); v.set(f.x, f.y + b.y, f.z); fx.burst(f.type === 'flour' ? 'flour' : f.type === 'soy' || f.type === 'pizza' ? 'sauce' : 'crumbs', v, { n: (big ? 34 : 20) >> (rush ? 1 : 0), scale: big ? 1.5 : 1.1 }); if (rush) fx.burst('choco', v, { n: 8 });
     audio.sfx(big ? 'splatBig' : 'splat', { pan: clamp(f.x / 4, -1, 1), pitch: 0.92 + rand() * 0.16 });
-    const say = !rush || G.t > wordAt; if (rush && say) wordAt = G.t + WORD_GAP; score('splat', v, !say ? undefined : f.type === 'faker' ? S.fakerDodged : pick(S.splat)); if (faceLeft <= 0) face(rush ? 'laugh' : 'smug', 0.7);
+    const say = !rush || G.t > wordAt; if (rush && say) wordAt = G.t + WORD_GAP; score('splat', v, !say ? undefined : f.type === 'faker' ? S.fakerDodged : vary.pick('splat', S.splat)); if (faceLeft <= 0) face(rush ? 'laugh' : 'smug', 0.7);
   }
 
   // --- the track
@@ -133,7 +140,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   function hint(type) { const row = { lanes: 0, jump: 1, roll: 2, whip: 3 }[type]; if (row === undefined) return; hintNow = (ui.isTouch ? S.controlsTouch : S.controls)[row].join('  '); hintAt = G.t; ui.hint(hintNow); }
   // --- entrance cards: the game almost stands still while she reads
   function openCard(f) {
-    save.met = [...save.met, f.type]; store(); if (!ui.foeCard) return; G.card = { f, t: 0, out: -1 }; ui.hint(null); ui.chat(null); ui.foeCard(f.type); audio.sfx('faker', { pitch: 0.8 }); audio.duck(CARD_SEC);
+    const jokes = S.foes[f.type][1], joke = vary.pick('foe.' + f.type, jokes); if (!save.met.includes(f.type)) save.met = [...save.met, f.type]; again = again.filter((k) => k !== f.type); shown.add(f.type); lastCard = G.t; G.log.cards.push([G.world, f.type, joke]); store(); if (!ui.foeCard) return; G.card = { f, t: 0, out: -1 }; ui.hint(null); ui.chat(null); ui.foeCard(f.type, joke); audio.sfx('faker', { pitch: 0.8 }); audio.duck(CARD_SEC);
   }
   function closeCard() { G.card.out = 0; ui.foeCard(null); ui.pop(S.ready, 0.5, 0.3, 'combo'); audio.duck(0.01); if (G.t - hintAt < 2.5) ui.hint(hintNow); } // the key to press is still needed
   function dropCard() { if (!G.card) return; G.card = null; ui.foeCard(null); rig.focus(null); }
@@ -161,7 +168,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
       if (f.z > b.d / 2 + HERO.hd + 0.05) {
         f.passed = true; if (safe()) continue; v2.set(f.x, b.y + 0.6, 0);
         if (f.type === 'faker') { if (Math.abs(r.x - f.x) < LANE * 1.3) { score('dodgeFaker', v2, fakers++ < 3 ? S.fakerDodged : undefined); audio.sfx('faker'); } }
-        else if (f.over || G.rt - f.threat < 0.2) { score('near', v2, choco() ? undefined : pick(S.near)); audio.sfx('near', { pan: clamp((f.x - r.x) / 3, -1, 1) }); }
+        else if (f.over || G.rt - f.threat < 0.2) { score('near', v2, choco() ? undefined : vary.pick('near', S.near)); audio.sfx('near', { pan: clamp((f.x - r.x) / 3, -1, 1) }); }
       }
     }
   }
@@ -192,7 +199,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   /** world: 0..2 or 'endless'. where: 'start' | 'boss' */
   function begin(world, where = 'start', { points = 0, lives = LIVES, swing = false, card = true } = {}) {
     epoch++; phoneNext = null; dropCard(); G.fight?.end(); G.fight = null; clearTrack(); G.endless = world === 'endless'; G.world = G.endless ? 0 : world; setWorld(G.world); worlds.boss(false); resetHero(me().lane);
-    G.lvl = G.endless ? buildEndless(rand) : buildWorld(G.world, rand); next = hintNo = 0; G.rt = 0; G.dist = 0; G.score = newScore(points); startScore = points; G.lives = lives; progress = 0; flour = aberr = 0; slow = 1; slowLeft = stop = 0; swapping = false; fakers = quietTill = wordAt = jokeTill = 0; hintAt = -9;
+    G.lvl = G.endless ? buildEndless(rand, hard) : buildWorld(G.world, rand, hard); again = G.endless ? [] : comeBack(kindsAt(G.world), save.met, shown, (k) => vary.fresh('foe.' + k, S.foes[k][1].length), rand); next = hintNo = 0; G.rt = 0; G.dist = 0; G.score = newScore(points); startScore = points; G.lives = lives; progress = 0; flour = aberr = 0; slow = 1; slowLeft = stop = 0; swapping = false; fakers = quietTill = wordAt = jokeTill = 0; hintAt = -9;
     tutorial = !G.endless && G.world === 0 && where === 'start' ? TUTORIAL_SEC : 0; G.chats = newChats(tutorial ? 14 : 8); G.state = 'run'; G.paused = false;
     ui.screen('none'); ui.showHud(true); ui.bossBar(null); ui.speech(null); rig.go('play', swing ? 1.2 : 0.7); audio.music(MUSIC[G.world]); face('focus', 0.5);
     if (where === 'boss') { G.rt = G.lvl.sec; G.dist = G.lvl.pace.d(G.rt); next = G.lvl.items.length; startBoss(); return; }
@@ -201,20 +208,20 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   function getBoss(id) { let b = bosses[id]; if (!b) { b = bosses[id] = M.createBoss(id); scene.add(b.group); b.group.visible = false; } b.reset?.(); return b; }
   function startBoss() {
     const id = BOSS_IDS[G.world]; endPower(true); G.state = 'boss'; checkpoint(true); worlds.boss(true); audio.music(id === 'ex' ? 'ex' : 'boss'); rig.go('boss', 1); progress = 1;
-    G.fight = createFight({ S, ui, audio, fx, boss: getBoss(id), id, arena, get runner() { return me(); }, hurt, score: (w, p) => score(w, v2.copy(p), w === 'near' ? pick(S.near) : undefined), screen, slowmo, freeze: (s) => { stop = s; }, shake: (a) => fx.shake(a), mega, rand, fell: () => { G.state = 'bossDie'; G.log.bosses.push({ id, sec: +G.fight.time.toFixed(1) }); }, done: cleared });
+    G.fight = createFight({ S, ui, audio, fx, boss: getBoss(id), id, arena, get runner() { return me(); }, hurt, score: (w, p) => score(w, v2.copy(p), w === 'near' ? vary.pick('near', S.near) : undefined), screen, slowmo, freeze: (s) => { stop = s; }, shake: (a) => fx.shake(a), mega, rand, hard, line: (key, list) => { const l = vary.pick(key, list); G.log.lines.push(l); return l; }, fell: () => { G.state = 'bossDie'; G.log.bosses.push({ id, sec: +G.fight.time.toFixed(1) }); }, done: cleared });
   }
   function cleared() {
     G.state = 'clear'; G.fight.end(); G.fight = null; worlds.boss(false); hero.act('cheer'); face('laugh', 3); audio.sfx('win'); if (G.world === 2) { win(); return; }
-    ui.hint(S.worldClear[G.world]); const w = G.world + 1, keep = G.score, lives = Math.max(LIVES, G.lives);
+    ui.hint(vary.pick('worldClear.' + G.world, S.worldClear[G.world])); const w = G.world + 1, keep = G.score, lives = Math.max(LIVES, G.lives);
     const points = Math.round(keep.points);
     const go = () => { begin(w, 'start', { points, lives, swing: true }); flash = 1.7; const { combo, best, corn: c, splats, near, metres } = keep; Object.assign(G.score, { combo, best, corn: c, splats, near, metres }); };
     after(2, () => {
       epoch++; clearTrack(); endPower(true); G.state = 'phone'; Object.assign(save, { world: w, boss: false, score: points }); store(); // she may close the page here: the boss stays beaten
-      ui.showHud(false); rig.go('title', 1); audio.music('title'); face('smile', 0); phone(S.phone.after[G.world], false, go);
+      ui.showHud(false); rig.go('title', 1); audio.music('title'); face('smile', 0); phone(vary.pick('phone.after.' + G.world, S.phone.after[G.world]), false, go);
     });
   }
   function win() {
-    G.state = 'win'; Object.assign(save, { won: true, world: 0, boss: false, score: 0 }); store(); endPower(true); clearTrack(); rig.go('win', 1.8); audio.music('win'); after(1.6, () => { ui.showHud(false); ui.screen('win', result()); });
+    G.state = 'win'; Object.assign(save, { won: true, world: 0, boss: false, score: 0 }); store(); endPower(true); clearTrack(); rig.go('win', 1.8); audio.music('win'); after(1.6, () => { ui.showHud(false); ui.screen('win', { ...result(), sub: vary.pick('win', S.win.s) }); });
     const party = () => { fx.burst('confetti', v.set((rand() - 0.5) * 5, 4.2, -1.5), { n: 50 }); after(1.3, party); }; party();
   }
   /** Nothing runs any more: she stands on her table, as on the title. */
@@ -224,7 +231,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   }
   function title() {
     if (waiting) { const p = waiting; waiting = null; useLink(p); } quiet('title'); if (!made) { start.open(); return; } start.close(); rig.go('title', rig.mode === 'title' ? 0 : 1);
-    ui.screen('title', { best: save.best, endless: !!save.won, canContinue: save.world > 0 || !!save.boss });
+    ui.screen('title', { tagline: vary.pick('tagline', S.tagline), best: save.best, endless: !!save.won, canContinue: save.world > 0 || !!save.boss });
   }
 
   // --- keys
@@ -250,7 +257,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     after(0.25, () => { G.world = w; setWorld(w); swapping = false; audio.music(MUSIC[w]); ui.worldCard(w); });
   }
 
-  const nextThread = () => S.chats[chatNo++ % S.chats.length].map((l) => l.replace('{c}', G.score.corn));
+  const nextThread = () => vary.pick('chats', S.chats).map((l) => l.replace('{c}', G.score.corn));
   /** One small step of the rules. */
   function step(dt) {
     G.t += dt; const r = me(), run = epoch;
@@ -269,13 +276,13 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     trackFoes(r); if (G.state === 'over') return; trackGoods(r, dt); sneezes(r); G.fight?.step(dt, r, safe); if (epoch !== run || G.state !== 'run') return;
     progress = G.endless ? (G.score.metres % ENDLESS_WORLD_M) / ENDLESS_WORLD_M : clamp(G.rt / G.lvl.sec, 0, 1);
     if (G.endless) endlessWorld(); else if (G.rt > G.lvl.sec && !r.fly) { startBoss(); return; }
-    if (G.card || r.fly || choco()) return; const slowed = slowLeft > 0 || G.t < jokeTill, f = slowed ? null : newcomer(G.foes, save.met, G.speed); if (f) { openCard(f); return; }
-    const line = stepChats(G.chats, dt, !slowed && calm(G.lvl.items, G.rt, G.lvl.sec, save.met), nextThread); if (line) { ui.chat([line]); audio.sfx('chat'); }
+    if (G.card || r.fly || choco()) return; const slowed = slowLeft > 0 || G.t < jokeTill, f = slowed ? null : newcomer(G.foes, G.t - lastCard < CARD_GAP ? save.met : old(), G.speed); if (f) { openCard(f); return; }
+    const line = stepChats(G.chats, dt, !slowed && calm(G.lvl.items, G.rt, G.lvl.sec, old()), nextThread); if (line) { ui.chat([line]); audio.sfx('chat'); }
   }
 
   /** One picture's worth of time; real = seconds on the clock. */
   function update(real) {
-    dress(); if (G.paused) { drawHud(); return; }
+    dress(); keepSaid(real); if (G.paused) { drawHud(); return; }
     if (slowLeft > 0 && (slowLeft -= real) <= 0) slow = 1;
     const read = !!G.card; let dt = real * tempo() * runCard(real); if (stop > 0) { stop -= real; dt = 0; }
     const from = G.travel; for (let left = dt; left > 1e-6; left -= SUB) step(Math.min(SUB, left));
@@ -300,10 +307,10 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   const click = (fn) => () => { audio.sfx('click'); unpause(); fn(); }, swing = () => ({ swing: rig.mode === 'title' });
   ui.on('play', click(() => { ui.screen('intro'); }));
   ui.on('phoneDone', click(() => { const go = phoneNext; phoneNext = null; go?.(); }));
-  for (const e of ['next', 'skip']) ui.on(e, click(() => { save.seen = true; store(); begin(0, 'start', swing()); }));
+  for (const e of ['next', 'skip']) ui.on(e, click(() => { save.seen = true; store(); shown.clear(); begin(0, 'start', swing()); }));
   ui.on('continue', click(() => begin(save.world ?? 0, save.boss ? 'boss' : 'start', { points: save.score ?? 0, ...swing() })));
-  ui.on('endless', click(() => begin('endless', 'start', swing())));
-  ui.on('again', () => { const here = G.paused; click(() => { if (G.endless) begin('endless'); else if (here) begin(G.world, 'start', { points: startScore }); else begin(0); })(); }); // from the pause: this world again
+  ui.on('endless', click(() => { shown.clear(); begin('endless', 'start', swing()); }));
+  ui.on('again', () => { const here = G.paused; click(() => { if (G.endless) begin('endless'); else if (here) begin(G.world, 'start', { points: startScore }); else { shown.clear(); begin(0); } })(); }); // from the pause: this world again
 
   // --- the character. A slider can send many changes between two pictures: the hero is rebuilt once a picture at most
   function dress() { if (!newLook) return; newLook = false; hero.setBody?.(who.g); hero.setLook?.(who.look); hero.setOutfit?.(who.outfit); }
@@ -347,7 +354,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   ui.on('openEditor', click(() => { if (G.state === 'title' && !editor.on) openEditor(); })); ui.on('look', editor.change); ui.on('editorDone', editor.done);
   for (const [e, f] of [['editorCancel', editor.cancel], ['dice', editor.dice]]) ui.on(e, () => { audio.sfx('click'); f(); });
   ui.on('photo', editor.photo); ui.on('photoWho', editor.who); ui.on('editorTab', (tab) => { rig.frame(tab === 'clothes' ? 0 : 1); });
-  const query = opts.query ?? new URLSearchParams(), { player: first, keep: isFirst } = whoPlays(save, query, opts.hash), kept = savedPlayer(save.player); if (kept) save.player = kept; if (isFirst) keep(first);
+  const { player: first, keep: isFirst } = whoPlays(save, query, opts.hash), kept = savedPlayer(save.player); if (kept) save.player = kept; if (isFirst) keep(first);
   let made = !!first || query.get('god') === '1'; showPlayer(first ?? cleanPlayer(DEFAULT)); dress(); // tests that jump into a world without a character play with a stand-in
   ui.on('home', click(title)); ui.on('pause', pause); ui.on('resume', resume);
 
@@ -355,7 +362,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   async function prewarm(onProgress) {
     worlds.prewarm?.();
     const need = new Map(), many = (i, n) => { const k = keyOf(i), e = need.get(k); if (!e || e.n < n) need.set(k, { i, n }); }; // the most of each foe on the track at one time, over some dealt levels
-    for (let w = 0; w < 3; w++) for (let s = 1; s <= 6; s++) { const L = buildWorld(w, rng(s * 77)), foes = L.items.filter((i) => i.kind === 'foe').map((i) => ({ i, d: L.pace.d(i.t), k: keyOf(i) })); for (const a of foes) many(a.i, foes.filter((b) => b.k === a.k && b.d >= a.d && b.d - a.d < (a.i.crowd ? CROWD_VIEW : VIEW) + GONE).length); }
+    for (let w = 0; w < 3; w++) for (let s = 1; s <= 6; s++) { const L = buildWorld(w, rng(s * 77), hard), foes = L.items.filter((i) => i.kind === 'foe').map((i) => ({ i, d: L.pace.d(i.t), k: keyOf(i) })); for (const a of foes) many(a.i, foes.filter((b) => b.k === a.k && b.d >= a.d && b.d - a.d < (a.i.crowd ? CROWD_VIEW : VIEW) + GONE).length); }
     const jobs = []; for (const { i, n } of need.values()) for (let c = 0; c < n; c++) jobs.push(() => ({ foe: takeFoe(i) })); for (const k of ['ricecake', 'popcorn', 'tahini', 'stamp', 'megabean', 'taami']) jobs.push(() => ({ pick: takePick(k) })); for (const id of BOSS_IDS) jobs.push(() => ({ boss: getBoss(id) }));
     const made = [], rest = () => new Promise((q) => setTimeout(q)); let last = performance.now(); for (const job of jobs) { made.push(job()); if (performance.now() - last > 30) { onProgress(0.6 * (made.length / jobs.length)); await rest(); last = performance.now(); } }
     made.forEach((m, n) => { const o = (m.foe ?? m.pick ?? m.boss).group; o.visible = true; o.position.set(((n % 9) - 4) * 1.6, 0, -8 - Math.floor(n / 9) * 5); (m.foe ?? m.pick ?? m.boss).update(0.016, 0, { z: -20, heroX: 0 }); }); arena.showAll(); for (let i = 0; i < 40; i++) corn.set(i, (i % 7) - 3, 1, -6 - i * 0.2); corn.commit(0);
@@ -368,5 +375,5 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   /** Tests: jump to a time in a world. */
   function seek(world, sec) { begin(world, 'start', { card: false }); tutorial = 0; G.rt = sec; G.lvl.more?.(sec + 9); G.dist = G.lvl.pace.d(sec); while (next < G.lvl.items.length && G.lvl.items[next].t < sec + 1.2) next++; while (G.lvl.hints[hintNo]?.t < sec) hintNo++; rig.go('play', 0); }
   Object.defineProperty(G, 'who', { get: () => who }); Object.defineProperty(G, 'gift', { get: () => !!gift });
-  return Object.assign(G, { update, act, playing, pause, resume, title, begin, prewarm, seek, hurt, setPower, save, rig, editor, openEditor, first: start, link, bosses, startBoss: (i) => begin(i, 'boss'), isSafe: safe, showsTitle: () => G.state === 'title' });
+  return Object.assign(G, { update, act, playing, pause, resume, title, begin, prewarm, seek, hurt, setPower, save, rig, editor, openEditor, first: start, link, bosses, newGame: () => shown.clear(), startBoss: (i) => begin(i, 'boss'), isSafe: safe, showsTitle: () => G.state === 'title' });
 }

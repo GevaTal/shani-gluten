@@ -165,7 +165,7 @@ export function createUI(root, S) {
   const SCREENS = {
     editor: () => editor.markup(), start: () => start.markup(), gift: (d) => link.markup(d),
     loading: () => `<div class="loading"><div class="loading-label"><b>${txt(S.loading)}</b>${beanBar('big')}</div></div>`,
-    title: (d) => `<div class="stage title"><header>${theLogo()}<p class="tagline">${txt(S.tagline)}</p></header><nav class="menu">${button('play', S.play, 'primary')}
+    title: (d) => `<div class="stage title"><header>${theLogo()}<p class="tagline">${txt(d.tagline ?? S.tagline[0])}</p></header><nav class="menu">${button('play', S.play, 'primary')}
       <div class="menu-row">${d.canContinue ? button('continue', S.cont, 'yellow small') : ''}${d.endless ? button('endless', S.endless, 'green small') : `<div class="locked">${icon('lock')}<div><b>${txt(S.endless)}</b><small>${txt(S.endlessLocked)}</small></div></div>`}</div>
       <div class="menu-foot"><button class="btn edit-open" data-do="openEditor"><i>${svg(150, 156, at(75, 92, hero.head('smug'), player.look.hair === 'afro' ? 0.66 : 0.86))}</i><span>${txt(S.editor.open)}</span></button>${giftButton('title-gift')}${settings()}${d.best ? `<div class="best"><span>${txt(S.best)}</span><b>${num(d.best)}</b></div>` : ''}</div></nav></div>${isTouch ? '' : controls()}`,
     intro: () => `<div class="intro"><div class="panels" data-do="advance">${S.intro.map((p, i) => `<figure class="panel" style="--i:${i}"><div class="frame">${PANELS[p.art](S, hero)}</div><figcaption>${txt(p.text)}</figcaption></figure>`).join('')}</div><nav class="intro-nav">${button('skip', S.skip, 'plain small')}${button('advance', S.next, 'primary')}</nav></div>`,
@@ -176,7 +176,7 @@ export function createUI(root, S) {
         <div class="phone-scroll"><div class="phone-list">${d.threads.filter((t) => t.length).map((t) => `<div class="phone-thread">${t.map((m) => phoneLine(m)).join('')}</div>`).join('')}<div class="phone-thread new"></div></div></div>
         <i class="glass">${svg(120, 150, crumbs([[20, 126, 9], [44, 138, 6], [14, 98, 5], [66, 130, 4], [34, 112, 4], [88, 141, 7]]))}</i><i class="glass top">${svg(90, 60, crumbs([[18, 20, 6], [40, 34, 4], [62, 16, 5]]))}</i></section>
       <nav class="menu">${button('block', S.phone.block, 'primary')}</nav></div>`; },
-    win: (d) => `<div class="scrim side"></div><div class="stage end win"><header><div class="end-face">${endFace('laugh')}</div><div><h2>${txt(d.title ?? S.win.t)}</h2><p>${txt(d.sub ?? S.win.s)}</p></div></header>${receipt(d)}
+    win: (d) => `<div class="scrim side"></div><div class="stage end win"><header><div class="end-face">${endFace('laugh')}</div><div><h2>${txt(d.title ?? S.win.t)}</h2><p>${txt(d.sub ?? S.win.s[0])}</p></div></header>${receipt(d)}
       <section class="his-phone"><div class="his-head"><i>${svg(170, 200, at(85, 118, hero.head('smug')))}</i><b>${txt(named ? player.name : '')}</b></div><i class="his-face">${svg(230, 260, shape('M22,262 C28,214 70,200 92,196 H138 C160,200 202,214 208,262Z', EMERALD, 7) + shape('M92,196 H138 L115,250Z', C.dough, 5) + line('M92,198 L115,248 L138,198', SATIN, 7) + at(115, 126, exHead('cry'), 0.86), 'face')}</i>${S.win.last.slice(0, -1).map((m) => `<p class="sent">${txt(m)}<s>✓</s></p>`).join('')}<small>${txt(S.win.last.at(-1))}</small></section>
       <p class="tip">${txt(S.win.end)}</p><nav class="menu">${button('endless', S.endless, 'primary')}<div class="menu-row">${button('again', S.again, 'yellow small')}${button('home', S.home, 'plain small')}</div></nav></div>`,
   };
@@ -325,7 +325,7 @@ export function createUI(root, S) {
 
   // --- the start: 1 who are you, 2 what do you look like
   const start = (() => {
-    let step = 1, g = '', who = null, photo = false, back = false, gift = false, list = null, picked = -1; const T = () => (gift ? { ...S.start, ...S.gift } : S.start); // gift: a character for somebody else
+    let step = 1, g = '', who = null, photo = false, back = false, gift = false, list = null, picked = -1, kept = null; const T = () => (gift ? { ...S.start, ...S.gift } : S.start); // gift: a character for somebody else
     const seg = () => ['f', 'm'].map((v) => `<button class="seg" data-do="startG" data-v="${v}" aria-pressed="${v === g}">${txt(S.editor[v])}</button>`).join('');
     const one = () => `<div class="start-one"><div class="start-logo">${theLogo('')}</div><div class="start-him"><i>${bossBust.ex()}</i></div><section class="start-panel"><h2>${txt(T().title)}</h2><p class="start-lead">${txt(T().lead)}</p>
       <label class="edit-name" data-need="name"><b>${txt(T().name)}</b><input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" dir="auto"></label><div class="edit-g" data-need="g" role="group" ${label(T().address)}><b>${txt(T().address)}</b><div>${seg()}</div></div>
@@ -341,13 +341,17 @@ export function createUI(root, S) {
     screenEl.addEventListener('input', (e) => { if (current === 'start' && e.target === field() && cleanName(e.target.value)) e.target.closest('[data-need]').classList.remove('missing'); });
     return {
       markup: () => (step === 2 ? two() : one()),
-      open(d) { step = d.step === 2 ? 2 : 1; who = d.player ? cleanPlayer(d.player) : null; if (step === 2 && !who) who = cleanPlayer(null); g = who?.g ?? ''; photo = !!d.photo; gift = !!d.gift; back = gift || (d.back ?? !!d.player?.made); list = null; picked = -1; },
-      ready() { if (step === 2) { if (root.classList.contains('keys') || !isTouch) $('.start-opt', screenEl).focus({ preventScroll: true }); return; } field().value = who?.name ?? ''; if (!isTouch) field().focus({ preventScroll: true }); },
+      forget() { kept = null; },
+      open(d) {
+        if (d.gift && !gift && step === 1 && current === 'start') kept = { name: field().value, g }; // typed, then went to make a link: it waits here
+        step = d.step === 2 ? 2 : 1; who = d.player ? cleanPlayer(d.player) : null; if (step === 2 && !who) who = cleanPlayer(null); photo = !!d.photo; gift = !!d.gift; g = who?.g ?? ((!gift && kept?.g) || ''); back = gift || (d.back ?? !!d.player?.made); list = null; picked = -1;
+      },
+      ready() { if (step === 2) { if (root.classList.contains('keys') || !isTouch) $('.start-opt', screenEl).focus({ preventScroll: true }); return; } field().value = who?.name ?? ((!gift && kept?.name) || ''); if (!isTouch) field().focus({ preventScroll: true }); },
       choices(l) { if (current !== 'start' || step !== 2) return; const first = !list; list = l.map((c) => ({ look: cleanLook(c.look), outfit: c.outfit })); picked = 0; paint(first ? '.start-card' : '.start-more'); },
       sync(p) { if (step !== 2 || !p || p.name === who.name) return; who = { ...who, name: p.name }; put($('.edit-logo', screenEl), theLogo(p.name)); },
       act(action, b) {
         if (action === 'startG') { g = b.dataset.v; b.closest('[data-need]').classList.remove('missing'); screenEl.querySelectorAll('.seg').forEach((n) => n.setAttribute('aria-pressed', String(n === b))); }
-        else if (action === 'startGo') { const name = cleanName(field().value); if (!g) miss('g'); if (!name) miss('name'); if (name && g) { field().blur(); emit('startName', { name, g }); } }
+        else if (action === 'startGo') { const name = cleanName(field().value); if (!g) miss('g'); if (!name) miss('name'); if (name && g) { field().blur(); if (!gift) kept = null; emit('startName', { name, g }); } }
         else if (action === 'startPick') { picked = +b.dataset.v; const box = b.parentElement; box.classList.remove('missing'); box.querySelectorAll('.start-card').forEach((n) => n.setAttribute('aria-pressed', String(n === b))); emit('startPick', picked); }
         else if (action === 'startOk') { if (picked < 0) miss('pick'); else emit('startOk'); } else return false;
         return true;
@@ -405,15 +409,16 @@ export function createUI(root, S) {
 
   // --- HUD state, written to the DOM only on change
   const last = {}; const changed = (key, value) => last[key] !== value && ((last[key] = value), true);
-  let speechSize = [0, 0], speechAt = [0.5, 0.5];
+  let speechSize = [0, 0], speechTop = 10, speechAt = [0.5, 0.5];
   /** Wide window: the bubble stands to the right of the point, tail to the left. Upright: above the point, tail down. */
   function placeSpeech() {
     const W = root.clientWidth, H = root.clientHeight, [w, h] = speechSize, m = 10, px = speechAt[0] * W, py = speechAt[1] * H, side = W > H; speech.classList.toggle('side', side);
-    const left = side ? clamp(px + 20, m, W - w - m) : clamp(px - w / 2, m, W - w - m), top = side ? clamp(py - h / 2, H * 0.12, H - h - m) : clamp(py - h - UPRIGHT_LIFT, m, H - h - m);
+    const left = side ? clamp(px + 20, m, W - w - m) : clamp(px - w / 2, m, W - w - m), top = side ? clamp(py - h / 2, H * 0.12, H - h - m) : clamp(py - h - UPRIGHT_LIFT, speechTop, H - h - m);
     speech.style.transform = `translate3d(${left}px, ${top}px, 0)`; speech.style.setProperty('--tail', `${clamp(px - left, 26, w - 26)}px`);
   }
   const bossId = (d) => d.id ?? Object.keys(S.bosses).find((k) => S.bosses[k].name === d.name) ?? 'ex';
 
+  let taglineAt = 0;
   const ui = {
     isTouch,
     on(event, fn) { (handlers[event] ??= []).push(fn); return ui; },
@@ -421,7 +426,7 @@ export function createUI(root, S) {
     setQuality(v) { quality = v === 'low' ? 'low' : 'high'; paintSettings(); },
     screen(name, data = {}) {
       if (name === 'editor') { if (current === 'editor') { if (data.player) editor.sync(cleanPlayer(data.player)); return; } editor.open(data); }
-      if (name !== 'editor' && current === 'editor') editor.leave(); if (name === 'start') start.open(data);
+      if (name !== 'editor' && current === 'editor') editor.leave(); if (name === 'start') start.open(data); else if (name === 'title') { start.forget(); taglineAt = Math.max(0, S.tagline.indexOf(data.tagline)); }
       if (name === 'loading' && current === 'loading') { screenEl.style.setProperty('--p', clamp(data.p ?? 0, 0, 1) * 100); return; }
       current = name; shown = data; openedAt = performance.now(); introStep = 0; screenEl.className = 'screen is-' + name; root.dataset.screen = name;
       screenEl.style.setProperty('--p', clamp(data.p ?? 0, 0, 1) * 100);
@@ -435,7 +440,7 @@ export function createUI(root, S) {
     /** The player changed: redraws the hero, the logo, the words and the page's title. Call the setPlayer() of strings.js first. null: nobody yet, the logo has no name. */
     setPlayer(p) {
       named = !!p; document.title = p ? S.title : pageTitle; player = cleanPlayer(p); hero = createHero(player); put($('.runner'), svg(150, 190, at(75, 116, hero.head('brave')))); dress();
-      if (current === 'editor') editor.sync(player); else if (current === 'start') start.sync(p && player); else if (current === 'title') ui.screen('title', shown);
+      if (current === 'editor') editor.sync(player); else if (current === 'start') start.sync(p && player); else if (current === 'title') ui.screen('title', { ...shown, tagline: S.tagline[taglineAt] }); // the same line, in the words for this player
     },
     /** idle busy done noface busyday fail, and who with {url, people: [{x, y, w, h}]} */
     photoState(state, data) { if (current === 'editor') editor.photo(state, data); },
@@ -476,13 +481,13 @@ export function createUI(root, S) {
     },
     speech(text, x = speechAt[0], y = speechAt[1]) {
       if (!text) { speech.classList.remove('on'); return; }
-      $('p', speech).textContent = text; speechAt = [x, y]; restart(speech, 'on'); speechSize = [speech.offsetWidth, speech.offsetHeight]; placeSpeech();
+      $('p', speech).textContent = text; speechAt = [x, y]; restart(speech, 'on'); speechSize = [speech.offsetWidth, speech.offsetHeight]; const bar = $('.boss-bar'); speechTop = bar.classList.contains('on') ? bar.offsetTop + bar.offsetHeight + 6 : 10; placeSpeech(); // never over his bar
     },
     speechMove(x, y) { if (!speech.classList.contains('on')) return; speechAt = [x, y]; placeSpeech(); },
-    /** Entrance of a foe, from S.foes. Stays until foeCard(null). */
-    foeCard(kind) {
+    /** Entrance of a foe, from S.foes, with the joke the game chose. Stays until foeCard(null). */
+    foeCard(kind, joke) {
       const old = $('.foe-card', card), text = S.foes[kind]; if (!text) { old?.classList.add('bye'); return; }
-      put(card, `<div class="foe-card"><i class="foe-lines"></i><div class="foe-slab"><h2>${txt(text[0])}</h2><p class="foe-joke">${txt(text[1])}</p><p class="foe-tip">${txt(text[2])}</p></div></div>`);
+      put(card, `<div class="foe-card"><i class="foe-lines"></i><div class="foe-slab"><h2>${txt(text[0])}</h2><p class="foe-joke">${txt(joke ?? text[1][0])}</p><p class="foe-tip">${txt(text[2])}</p></div></div>`);
     },
     hint(text) { if (!text) { hint.classList.remove('on'); return; } hint.innerHTML = `<p></p>`; hint.firstChild.textContent = text; restart(hint, 'on'); },
   };
