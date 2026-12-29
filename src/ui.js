@@ -104,6 +104,7 @@ const ICON = {
   lock: shape('M20,30 V21 Q20,9 32,9 Q44,9 44,21 V30', 'none', 6) + shape('M13,29 H51 V56 H13Z', C.corn, 5) + oval(32, 41, 4.5, 4.5, C.ink, 0),
 };
 const EDIT_ICON = {
+  gift: shape('M9,30 H55 V58 H9Z', C.pink, 4.5) + shape('M5,19 H59 V32 H5Z', '#ff7fa8', 4.5) + pod('M32,20 V57', 9) + pod('M32,19 C20,-2 4,8 14,17 C20,21 27,20 32,19 C44,-2 60,8 50,17 C44,21 37,20 32,19', 7),
   face: oval(32, 33, 24, 26, '#ffd9b0', 4.5) + oval(23, 29, 3, 4, C.ink, 0) + oval(41, 29, 3, 4, C.ink, 0) + line('M21,42 Q32,53 43,42', C.ink, 4),
   hair: at(32, 32, shape('M-26,-12 H26 V0 H-26Z', C.pink, 4) + line('M-22,2 V18 M-13,2 V18 M-4,2 V18 M5,2 V18 M14,2 V18 M22,2 V18', C.ink, 5), 1, -18),
   extras: line('M8,24 L4,20 M56,24 L60,20', C.ink, 5) + shape('M7,25 H28 Q29,46 17,46 Q6,46 7,25Z', '#8fe0ff', 5) + shape('M36,25 H57 Q58,46 47,46 Q35,46 36,25Z', '#8fe0ff', 5) + line('M28,29 Q32,25 36,29', C.ink, 5),
@@ -156,16 +157,17 @@ export function createUI(root, S) {
   // --- building blocks
   const button = (action, text, kind = '', extra = '') => `<button class="btn ${kind}" data-do="${action}" ${extra}><span>${txt(text)}</span></button>`;
   const settings = () => `<div class="settings"><button class="tool mute" data-do="mute"></button><button class="chip" data-do="quality"></button></div>`;
+  const giftButton = (cls) => `<button class="gift-open ${cls}" data-do="giftOpen" ${label(S.gift.open)}>${icon('gift')}<span><b>${txt(S.gift.open)}</b><small>${txt(S.gift.openSub)}</small></span></button>`;
   const controls = () => `<dl class="controls">${(isTouch ? S.controlsTouch : S.controls).map(([key, what]) => `<div><dt>${isTouch ? `<kbd class="word">${txt(key)}</kbd>` : `<bdi dir="ltr">${key.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')}</bdi>`}</dt><dd>${txt(what)}</dd></div>`).join('')}</dl>`;
   const receipt = (d) => `<div class="receipt-wrap"><section class="receipt"><h3>${txt(S.title)}</h3><dl>${[[S.corn, d.corn], [S.splats, d.splats], [S.bestCombo, d.combo], [S.best, d.best]].map(([k, v]) => `<div><dt>${txt(k)}</dt><i></i><dd>${num(v)}</dd></div>`).join('')}</dl><div class="total"><span>${txt(S.score)}${d.isBest ? `<em>${txt(S.best + '!')}</em>` : ''}</span><b>${num(d.score)}</b></div><div class="barcode"></div></section></div>`;
   const endFace = (mood) => svg(200, 200, burst(100, 104, 98, 82, C.bean, 18, 6) + at(100, 118, hero.head(mood), 0.93));
   const phoneLine = (text) => `<p class="phone-line" dir="auto">${txt(text)}</p>`;
   const SCREENS = {
-    editor: () => editor.markup(), start: () => start.markup(),
+    editor: () => editor.markup(), start: () => start.markup(), gift: (d) => link.markup(d),
     loading: () => `<div class="loading"><div class="loading-label"><b>${txt(S.loading)}</b>${beanBar('big')}</div></div>`,
     title: (d) => `<div class="stage title"><header>${theLogo()}<p class="tagline">${txt(S.tagline)}</p></header><nav class="menu">${button('play', S.play, 'primary')}
       <div class="menu-row">${d.canContinue ? button('continue', S.cont, 'yellow small') : ''}${d.endless ? button('endless', S.endless, 'green small') : `<div class="locked">${icon('lock')}<div><b>${txt(S.endless)}</b><small>${txt(S.endlessLocked)}</small></div></div>`}</div>
-      <div class="menu-foot"><button class="btn edit-open" data-do="openEditor"><i>${svg(150, 156, at(75, 92, hero.head('smug'), player.look.hair === 'afro' ? 0.66 : 0.86))}</i><span>${txt(S.editor.open)}</span></button>${settings()}${d.best ? `<div class="best"><span>${txt(S.best)}</span><b>${num(d.best)}</b></div>` : ''}</div></nav></div>${isTouch ? '' : controls()}`,
+      <div class="menu-foot"><button class="btn edit-open" data-do="openEditor"><i>${svg(150, 156, at(75, 92, hero.head('smug'), player.look.hair === 'afro' ? 0.66 : 0.86))}</i><span>${txt(S.editor.open)}</span></button>${giftButton('title-gift')}${settings()}${d.best ? `<div class="best"><span>${txt(S.best)}</span><b>${num(d.best)}</b></div>` : ''}</div></nav></div>${isTouch ? '' : controls()}`,
     intro: () => `<div class="intro"><div class="panels" data-do="advance">${S.intro.map((p, i) => `<figure class="panel" style="--i:${i}"><div class="frame">${PANELS[p.art](S, hero)}</div><figcaption>${txt(p.text)}</figcaption></figure>`).join('')}</div><nav class="intro-nav">${button('skip', S.skip, 'plain small')}${button('advance', S.next, 'primary')}</nav></div>`,
     pause: () => `<div class="scrim"></div><div class="stage center"><div class="pause-card"><div class="pause-art">${icon('rice')}</div><h2>${txt(S.paused)}</h2><nav class="menu">${button('resume', S.resume, 'primary')}<div class="menu-row">${button('again', S.again, 'yellow small')}${button('home', S.home, 'plain small')}</div></nav>${settings()}${controls()}</div></div>`,
     over: (d) => `<div class="scrim side"></div><div class="stage end over"><header><div class="end-face">${endFace('dazed')}</div><div><h2>${txt(d.title ?? S.gameOver[0].t)}</h2><p>${txt(d.sub ?? S.gameOver[0].s)}</p></div></header>${receipt(d)}<nav class="menu">${button(d.canContinue ? 'continue' : 'again', d.canContinue ? S.cont : S.again, 'primary')}<div class="menu-row">${d.canContinue ? button('again', S.again, 'yellow small') : ''}${button('home', S.home, 'plain small')}</div></nav>${d.tip ? `<p class="tip">${txt(d.tip)}</p>` : ''}</div>`,
@@ -208,8 +210,9 @@ export function createUI(root, S) {
   // --- the character editor. It holds a draft; every change goes out as `look` with the whole player, at most once per frame.
   const TABS = { face: ['skin', 'faceWidth', 'jaw', 'eyeColor', 'eyeSize', 'eyeTilt', 'browThick', 'browArch', 'noseLength', 'noseWidth', 'mouthWidth', 'freckles', 'mark'], hair: ['hair', 'hairColor', 'wave'], extras: ['beard', 'glasses', 'glassesColor', 'ears', 'hat'], clothes: ['outfit'] };
   const editor = (() => {
-    let draft = null, tab = 'face', photo = false, state = 'idle', url = '', asked = 0, turn = 0, drawn = '', people = null;
-    const word = (path) => path.split('.').reduce((o, k) => o?.[k], S.editor), live = (path, tag = 'span', cls = '') => `<${tag} class="${cls}" data-s="${path}">${txt(word(path))}</${tag}>`; // data-s: refreshed when the form of address changes
+    let draft = null, tab = 'face', photo = false, state = 'idle', url = '', asked = 0, turn = 0, drawn = '', people = null, gift = false;
+    const FOR_GIFT = { title: 'title', name: 'name', address: 'address', done: 'ok', photoWho: 'who' }; // these words are others when the character is for somebody else
+    const word = (path) => (gift && FOR_GIFT[path] ? S.gift[FOR_GIFT[path]] : path.split('.').reduce((o, k) => o?.[k], S.editor)), live = (path, tag = 'span', cls = '') => `<${tag} class="${cls}" data-s="${path}">${txt(word(path))}</${tag}>`; // data-s: refreshed when the form of address changes
     const small = (look, mood = 'smug') => svg(170, 200, at(85, 108, heroHead(look, mood, true, draft.g), 0.79));
     const value = (key) => (key === 'outfit' ? draft.outfit : draft.look[key]);
     const picture = (key, v) => (key === 'outfit' ? outfitArt(v, draft.g) : small({ ...draft.look, [key]: v }));
@@ -218,12 +221,12 @@ export function createUI(root, S) {
       range: (key) => `<label class="edit-row slide" data-key="${key}">${live('labels.' + key, 'b')}<input type="range" min="0" max="1" step="0.01" data-key="${key}"></label>`,
       pick: (key, list) => `<div class="edit-row wide" data-key="${key}">${key === 'outfit' ? `<b>${txt(S.outfitTitle)}</b>` : live('labels.' + key, 'b')}<div class="picks n${list.length} ${key}" role="group">${list.map((v) => `<button class="pick" data-do="set" data-v="${v}"><i></i><span>${txt(key === 'outfit' ? S.outfits[v] : S.editor.names[v])}</span></button>`).join('')}</div></div>`,
     };
-    const photoPane = () => `<div class="photo-pane" data-state="${state}"><div class="polaroid"><i class="photo-face"></i><img alt=""><i class="scan"></i></div><div class="photo-side"><p class="photo-say" role="status"></p>${`<button class="btn yellow small" data-do="photoGo">${live('photoGo')}</button>`}<p class="photo-note">${txt(S.editor.photoNote)}</p></div></div>`;
+    const photoPane = () => `<div class="photo-pane" data-state="${state}"><div class="polaroid"><i class="photo-face"></i><img alt=""><i class="scan"></i></div><div class="photo-side"><p class="photo-say" role="status"></p>${`<button class="btn yellow small" data-do="photoGo">${live('photoGo')}</button>`}<p class="photo-note">${gift ? `<b>${txt(S.gift.note)}</b> ` : ''}${txt(S.editor.photoNote)}</p></div></div>`;
     const body = () => (tab === 'photo' ? photoPane() : TABS[tab].map((k) => (k === 'outfit' ? row.pick(k, OUTFITS) : OPTIONS[k] ? row.pick(k, OPTIONS[k]) : COLORS[k] ? row.color(k) : row.range(k))).join(''));
-    const markup = () => `<div class="editor"><button class="tool edit-close" data-do="cancel" ${label(S.home)}>${icon('close')}</button><div class="edit-logo"></div><h2 class="edit-title">${txt(S.editor.title)}</h2>
-      <section class="edit-panel"><div class="edit-who"><label class="edit-name">${live('name', 'b')}<input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" dir="auto"></label><div class="edit-g" role="group" ${label(S.editor.address)}>${live('address', 'b')}<div>${['f', 'm'].map((g) => `<button class="seg" data-do="address" data-v="${g}">${txt(S.editor[g])}</button>`).join('')}</div></div></div>
+    const markup = () => `<div class="editor"><button class="tool edit-close" data-do="cancel" ${label(S.home)}>${icon('close')}</button><div class="edit-logo"></div><h2 class="edit-title">${txt(word('title'))}</h2>
+      <section class="edit-panel"><div class="edit-who"><label class="edit-name">${live('name', 'b')}<input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" dir="auto"></label><div class="edit-g" role="group" ${label(word('address'))}>${live('address', 'b')}<div>${['f', 'm'].map((g) => `<button class="seg" data-do="address" data-v="${g}">${txt(S.editor[g])}</button>`).join('')}</div></div></div>
       <div class="edit-tabs" role="tablist">${[...(photo ? ['photo'] : []), ...Object.keys(TABS)].map((id) => `<button class="edit-tab t-${id}" role="tab" data-do="tab" data-v="${id}">${icon(id)}${live(id === 'photo' ? 'photo' : 'tabs.' + id)}</button>`).join('')}</div>
-      <div class="edit-body"></div><div class="edit-foot"><button class="btn small plain" data-do="reset">${live('reset')}</button><button class="btn small yellow dice" data-do="dice">${icon('dice')}${live('dice')}</button><button class="btn primary" data-do="done">${live('done')}</button></div></section><input type="file" accept="image/*" hidden></div>`;
+      <div class="edit-body"></div><div class="edit-foot">${gift ? '' : `<button class="btn small plain" data-do="reset">${live('reset')}</button>`}<button class="btn small yellow dice" data-do="dice">${icon('dice')}${live('dice')}</button><button class="btn primary" data-do="done">${live('done')}</button></div></section><input type="file" accept="image/*" hidden></div>`;
     const all = (sel) => screenEl.querySelectorAll(sel);
     /** Controls and small pictures follow the draft. A field she is typing in is left alone. */
     function paint() {
@@ -234,7 +237,7 @@ export function createUI(root, S) {
       const now = JSON.stringify(draft.look) + tab, form = draft.g; if (now + form !== drawn) { const turned = !drawn.endsWith(form); drawn = now + form; for (const b of all('.pick')) { const key = b.closest('.edit-row').dataset.key; if (key !== 'outfit' || turned || !b.firstChild.firstChild) put(b.firstChild, picture(key, b.dataset.v)); } const face = $('.photo-face', screenEl); if (face) put(face, small(draft.look, 'laugh')); }
       const box = $('.edit-logo', screenEl); if (box.dataset.name !== draft.name + draft.g) { box.dataset.name = draft.name + draft.g; put(box, logo({ ...S, title: '' }, draft.name)); }
     }
-    function open(d) { draft = cleanPlayer(d.player ?? player); photo = !!d.photo; tab = photo && d.tab === 'photo' ? 'photo' : TABS[d.tab] ? d.tab : 'face'; state = 'idle'; drawn = ''; forget(); }
+    function open(d) { draft = cleanPlayer(d.player ?? player); photo = !!d.photo; gift = !!d.gift; tab = photo && d.tab === 'photo' ? 'photo' : TABS[d.tab] ? d.tab : 'face'; state = 'idle'; drawn = ''; forget(); }
     function ready() { $('.name', screenEl).value = draft.name; turnTo(tab); $('.edit-tab[aria-selected="true"]', screenEl).focus({ preventScroll: true }); }
     function turnTo(id) { if (id !== 'photo' && state !== 'busy') forget(); tab = id; root.dataset.tab = id; const box = $('.edit-body', screenEl); put(box, body()); box.scrollTop = 0; drawn = ''; paint(); if (id === 'photo') photoPaint(); emit('editorTab', id); }
     const flush = () => { if (!asked) return; cancelAnimationFrame(asked); asked = 0; emit('look', structuredClone(draft)); ui.setPlayer(draft); }; // the drawings here follow too, whatever the game does
@@ -242,7 +245,7 @@ export function createUI(root, S) {
     function set(key, v) { if (key === 'outfit') draft.outfit = v; else draft.look[key] = v; changed(); }
     function sync(p) {
       const field = $('.name', screenEl); if (document.activeElement !== field || (cleanName(field.value) && cleanName(field.value) !== p.name)) field.value = p.name; draft = structuredClone(p);
-      all('[data-s]').forEach((n) => { const w = word(n.dataset.s); if (n.textContent !== w) n.textContent = w; }); $('.edit-g', screenEl).setAttribute('aria-label', S.editor.address);
+      all('[data-s]').forEach((n) => { const w = word(n.dataset.s); if (n.textContent !== w) n.textContent = w; }); $('.edit-g', screenEl).setAttribute('aria-label', word('address'));
       all('.picks.outfit .pick span').forEach((n) => { n.textContent = S.outfits[n.parentElement.dataset.v]; }); if (tab === 'photo') photoPaint(); paint();
     }
     // the photo
@@ -250,7 +253,7 @@ export function createUI(root, S) {
     const SAY = { idle: 'photoHint', done: 'photoDone', noface: 'photoNoFace', busyday: 'photoBusy', fail: 'photoFail' };
     function photoPaint() {
       const pane = $('.photo-pane', screenEl); if (!pane) return; pane.dataset.state = state; const img = $('img', pane); if (url && img.src !== url) img.src = url; if (!url) img.removeAttribute('src');
-      $('.photo-say', pane).textContent = state === 'who' ? S.editor.photoWho : state === 'busy' ? S.editor.photoWait[turn % S.editor.photoWait.length] : S.editor[SAY[state]]; $('.btn', pane).disabled = state === 'busy';
+      $('.photo-say', pane).textContent = state === 'who' ? word('photoWho') : state === 'busy' ? S.editor.photoWait[turn % S.editor.photoWait.length] : S.editor[SAY[state]]; $('.btn', pane).disabled = state === 'busy';
     }
     function photoState(next, data) {
       if (next === 'who' && data?.people?.length) { state = 'who'; people = data.people; if (data.url && data.url !== url) { if (url) URL.revokeObjectURL(url); url = data.url; } if (tab !== 'photo') turnTo('photo'); openWho(); return; }
@@ -265,7 +268,7 @@ export function createUI(root, S) {
     function closeWho() { sizes.disconnect(); $('.who', screenEl)?.remove(); people = seen = null; }
     function openWho() {
       const list = people; closeWho(); people = list; photoPaint(); const box = el('who', `<div class="who-photo"><div class="who-fit" data-do="whoNear"><i class="who-pic"><img alt=""></i>${list.map((_, i) => `<i class="who-frame" data-v="${i}"></i>`).join('')}${list.map((_, i) => `<b class="who-no" data-v="${i}">${i + 1}</b>`).join('')}</div></div>
-        <div class="who-side"><h2>${txt(S.editor.photoWho)}</h2><div class="who-faces ${list.length > 6 ? 'many' : ''}" role="group">${list.map((_, i) => `<button class="who-face" data-do="who" data-v="${i}" ${label(S.editor.photoWho + ' ' + (i + 1))}><i><img alt=""></i><b>${i + 1}</b></button>`).join('')}</div><button class="btn small yellow" data-do="photoOther"><span>${txt(S.editor.photoOther)}</span></button></div><button class="tool who-close" data-do="whoClose" ${label(S.start.back)}>${icon('close')}</button>`);
+        <div class="who-side"><h2>${txt(word('photoWho'))}</h2><div class="who-faces ${list.length > 6 ? 'many' : ''}" role="group">${list.map((_, i) => `<button class="who-face" data-do="who" data-v="${i}" ${label(word('photoWho') + ' ' + (i + 1))}><i><img alt=""></i><b>${i + 1}</b></button>`).join('')}</div><button class="btn small yellow" data-do="photoOther"><span>${txt(S.editor.photoOther)}</span></button></div><button class="tool who-close" data-do="whoClose" ${label(S.start.back)}>${icon('close')}</button>`);
       $('.editor', screenEl).append(box); const img = $('.who-pic img', box); img.onload = placeWho; for (const i of box.querySelectorAll('img')) i.src = url; sizes.observe($('.who-photo', box)); (root.classList.contains('keys') ? $('.who-face', box) : document.activeElement)?.[root.classList.contains('keys') ? 'focus' : 'blur']();
       for (const type of ['pointerover', 'focusin']) box.addEventListener(type, (e) => { const v = e.target.closest('[data-v]')?.dataset.v; box.querySelectorAll('.who-frame, .who-no').forEach((n) => n.classList.toggle('hot', n.dataset.v === v)); });
     }
@@ -322,15 +325,15 @@ export function createUI(root, S) {
 
   // --- the start: 1 who are you, 2 what do you look like
   const start = (() => {
-    let step = 1, g = '', who = null, photo = false, back = false, list = null, picked = -1;
+    let step = 1, g = '', who = null, photo = false, back = false, gift = false, list = null, picked = -1; const T = () => (gift ? { ...S.start, ...S.gift } : S.start); // gift: a character for somebody else
     const seg = () => ['f', 'm'].map((v) => `<button class="seg" data-do="startG" data-v="${v}" aria-pressed="${v === g}">${txt(S.editor[v])}</button>`).join('');
-    const one = () => `<div class="start-one"><div class="start-logo">${theLogo('')}</div><div class="start-him"><i>${bossBust.ex()}</i></div><section class="start-panel"><h2>${txt(S.start.title)}</h2><p class="start-lead">${txt(S.start.lead)}</p>
-      <label class="edit-name" data-need="name"><b>${txt(S.start.name)}</b><input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" dir="auto"></label><div class="edit-g" data-need="g" role="group" ${label(S.start.address)}><b>${txt(S.start.address)}</b><div>${seg()}</div></div>
-      <div class="start-foot">${back ? `<button class="btn small plain" data-do="startBack"><span>${txt(S.start.back)}</span></button>` : ''}<button class="btn primary" data-do="startGo"><span>${txt(S.start.go)}</span></button></div></section></div>`;
+    const one = () => `<div class="start-one"><div class="start-logo">${theLogo('')}</div><div class="start-him"><i>${bossBust.ex()}</i></div><section class="start-panel"><h2>${txt(T().title)}</h2><p class="start-lead">${txt(T().lead)}</p>
+      <label class="edit-name" data-need="name"><b>${txt(T().name)}</b><input type="text" class="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" dir="auto"></label><div class="edit-g" data-need="g" role="group" ${label(T().address)}><b>${txt(T().address)}</b><div>${seg()}</div></div>
+      <div class="start-foot">${back ? `<button class="btn small plain" data-do="startBack"><span>${txt(S.start.back)}</span></button>` : ''}<button class="btn primary" data-do="startGo"><span>${txt(S.start.go)}</span></button></div>${gift ? '' : giftButton('start-gift')}</section></div>`;
     const option = (id, art, words, sub) => `<button class="start-opt o-${id}" data-do="${{ random: 'startRandom', build: 'startBuild', photo: 'startPhoto' }[id]}">${icon(art)}<span><b>${txt(words)}</b><small>${txt(sub)}</small></span></button>`;
-    const cards = () => `<h3>${txt(S.start.which)}</h3><div class="start-cards" data-need="pick" role="group" ${label(S.start.which)}>${list.map((c, i) => `<button class="start-card" style="--i:${i}" data-do="startPick" data-v="${i}" aria-pressed="${i === picked}" ${label(`${i + 1}. ${S.outfits[c.outfit] ?? ''}`)}><i>${portrait(createHero(cleanPlayer({ name: who.name, g: who.g, outfit: c.outfit, look: c.look })), ['smug', 'laugh', 'brave'][i % 3])}</i></button>`).join('')}<button class="start-more" data-do="startRandom">${icon('dice')}<b>${txt(S.start.more)}</b></button></div>`;
+    const cards = () => `<h3>${txt(T().which)}</h3><div class="start-cards" data-need="pick" role="group" ${label(T().which)}>${list.map((c, i) => `<button class="start-card" style="--i:${i}" data-do="startPick" data-v="${i}" aria-pressed="${i === picked}" ${label(`${i + 1}. ${S.outfits[c.outfit] ?? ''}`)}><i>${portrait(createHero(cleanPlayer({ name: who.name, g: who.g, outfit: c.outfit, look: c.look })), ['smug', 'laugh', 'brave'][i % 3])}</i></button>`).join('')}<button class="start-more" data-do="startRandom">${icon('dice')}<b>${txt(S.start.more)}</b></button></div>`;
     const choices = () => (list ? cards() : option('random', 'dice', S.start.random, S.start.randomSub)) + `<div class="start-ways">${option('build', 'clothes', S.start.build, S.start.buildSub)}${photo ? option('photo', 'photo', S.start.photo, S.start.photoSub) : ''}</div>`;
-    const two = () => `<div class="editor start-two"><div class="edit-logo">${theLogo(who.name)}</div><h2 class="edit-title">${txt(S.start.how)}</h2><section class="edit-panel"><div class="start-body">${choices()}</div><div class="edit-foot"><button class="btn small plain" data-do="startBack"><span>${txt(S.start.back)}</span></button><button class="btn primary" data-do="startOk"><span>${txt(S.start.ok)}</span></button></div></section></div>`;
+    const two = () => `<div class="editor start-two"><div class="edit-logo">${theLogo(who.name)}</div><h2 class="edit-title">${txt(T().how)}</h2><section class="edit-panel"><div class="start-body">${choices()}</div><div class="edit-foot"><button class="btn small plain" data-do="startBack"><span>${txt(S.start.back)}</span></button><button class="btn primary" data-do="startOk"><span>${txt(T().ok)}</span></button></div></section></div>`;
     function paint(focus) { const box = $('.start-body', screenEl); put(box, choices()); box.classList.toggle('chosen', !!list); $('.start-two', screenEl).classList.toggle('chosen', !!list); if (root.classList.contains('keys')) $(focus, box)?.focus({ preventScroll: true }); }
     /** Friendly, without words: what is still empty shakes and stays marked. */
     function miss(id) { const box = $(`[data-need="${id}"]`, screenEl); box.classList.add('missing'); restart(box, 'shake'); (id === 'name' ? $('.name', box) : $('button', box)).focus({ preventScroll: true }); }
@@ -338,7 +341,7 @@ export function createUI(root, S) {
     screenEl.addEventListener('input', (e) => { if (current === 'start' && e.target === field() && cleanName(e.target.value)) e.target.closest('[data-need]').classList.remove('missing'); });
     return {
       markup: () => (step === 2 ? two() : one()),
-      open(d) { step = d.step === 2 ? 2 : 1; who = d.player ? cleanPlayer(d.player) : null; if (step === 2 && !who) who = cleanPlayer(null); g = who?.g ?? ''; photo = !!d.photo; back = d.back ?? !!d.player?.made; list = null; picked = -1; },
+      open(d) { step = d.step === 2 ? 2 : 1; who = d.player ? cleanPlayer(d.player) : null; if (step === 2 && !who) who = cleanPlayer(null); g = who?.g ?? ''; photo = !!d.photo; gift = !!d.gift; back = gift || (d.back ?? !!d.player?.made); list = null; picked = -1; },
       ready() { if (step === 2) { if (root.classList.contains('keys') || !isTouch) $('.start-opt', screenEl).focus({ preventScroll: true }); return; } field().value = who?.name ?? ''; if (!isTouch) field().focus({ preventScroll: true }); },
       choices(l) { if (current !== 'start' || step !== 2) return; const first = !list; list = l.map((c) => ({ look: cleanLook(c.look), outfit: c.outfit })); picked = 0; paint(first ? '.start-card' : '.start-more'); },
       sync(p) { if (step !== 2 || !p || p.name === who.name) return; who = { ...who, name: p.name }; put($('.edit-logo', screenEl), theLogo(p.name)); },
@@ -356,6 +359,21 @@ export function createUI(root, S) {
       },
     };
   })();
+  // --- the ready link
+  const link = (() => {
+    let url = '', words = {}, clear = 0; const field = () => $('.link', screenEl);
+    const markup = (d) => { url = String(d.url ?? ''); words = { title: S.title, text: S.gift.text, url }; const share = typeof navigator.share === 'function';
+      return `<div class="editor start-two gift-ready"><div class="edit-logo">${theLogo(cleanPlayer(d.player).name)}</div><h2 class="edit-title">${txt(S.gift.ready)}</h2><section class="edit-panel"><div class="start-body"><div class="gift-say"><i>${bossFace('ex', 'flirt')}</i><p>${txt(S.gift.readySub)}</p></div>
+        <input type="text" class="link" readonly dir="ltr" spellcheck="false" ${label(S.gift.ready)}><div class="gift-do"><button class="btn primary" data-do="copy"><span role="status">${txt(S.gift.copy)}</span></button>${share ? `<button class="btn yellow" data-do="share"><span>${txt(S.gift.share)}</span></button>` : ''}</div></div>
+        <div class="edit-foot"><button class="btn small plain" data-do="giftAgain"><span>${txt(S.gift.another)}</span></button><button class="btn small green" data-do="giftClose"><span>${txt(S.gift.close)}</span></button></div></section></div>`; };
+    const select = () => { const f = field(); f.focus({ preventScroll: true }); f.setSelectionRange(0, f.value.length); };
+    async function copy(b) {
+      let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { if (!b.isConnected) return; select(); try { ok = document.execCommand('copy'); } catch { /* the link stays selected, to copy by hand */ } if (ok) b.focus({ preventScroll: true }); }
+      if (!ok || !b.isConnected) return; b.firstChild.textContent = S.gift.copied; b.classList.add('copied'); clearTimeout(clear); clear = setTimeout(() => { b.firstChild.textContent = S.gift.copy; b.classList.remove('copied'); }, 2000);
+    }
+    for (const type of ['mousedown', 'click']) screenEl.addEventListener(type, (e) => { if (current === 'gift' && e.target === field()) { e.preventDefault(); select(); } }); // without the browser's own press, which would drop the selection
+    return { markup, ready() { field().value = url; $('.primary', screenEl).focus({ preventScroll: true }); }, act(action, b) { if (action === 'copy') copy(b); else if (action === 'share') navigator.share(words).catch(() => {}); else return false; return true; } };
+  })();
   // The part of the window above a phone's keyboard. `low`: only the fields stay.
   const view = window.visualViewport;
   function measure() { const h = view?.height ?? innerHeight, w = view?.width ?? innerWidth; if ((view?.scale ?? 1) > 1.01) return; root.style.setProperty('--view', h + 'px'); root.style.setProperty('--view-top', (view?.offsetTop ?? 0) + 'px'); root.classList.toggle('low', h < 300 || (w < 560 && h < 540)); root.classList.toggle('lowest', h < 300 && w >= 560); }
@@ -363,7 +381,7 @@ export function createUI(root, S) {
 
   function act(action, b, e) {
     if (action === 'fill' || action === 'block') { phonePress(action === 'block'); return; }
-    if (current === 'editor' && editor.act(action, b, e)) return; if (current === 'start' && start.act(action, b)) return;
+    if (current === 'editor' && editor.act(action, b, e)) return; if (current === 'start' && start.act(action, b)) return; if (current === 'gift' && link.act(action, b)) return;
     if (action === 'mute') { muted = !muted; paintSettings(); emit('mute', muted); return; }
     if (action === 'quality') { quality = quality === 'high' ? 'low' : 'high'; paintSettings(); emit('quality', quality); return; }
     if (action === 'advance') { if (introStep < S.intro.length - 1) { introStep++; paintIntro(); } else emit('next'); return; }
@@ -376,6 +394,7 @@ export function createUI(root, S) {
     root.classList.add('keys');
     if ((current === 'editor' && editor.key(e)) || (current === 'start' && start.key(e))) return;
     if (current === 'none' || current === 'loading' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (current === 'gift' && e.code === 'Escape') { emit('giftClose'); e.preventDefault(); e.stopPropagation(); return; }
     const list = [...($('.who', screenEl) ?? screenEl).querySelectorAll('button')].filter((b) => b.offsetParent); if (!list.length) return;
     if (current === 'phone' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { $('.phone-scroll', screenEl).scrollBy(0, e.code === 'ArrowUp' ? -90 : 90); e.preventDefault(); e.stopPropagation(); return; }
     const here = list.indexOf(document.activeElement); const step = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1 }[e.code]; // RTL: left is forward
@@ -411,7 +430,7 @@ export function createUI(root, S) {
       put(screenEl, SCREENS[name]?.(data) ?? ''); if (name === 'phone') { phone = { step: 'typing', queue: [...data.last] }; $('.phone', screenEl).classList.add('typing-now'); typeNext(); } paintSettings(); if (name === 'intro') paintIntro();
       root.classList.toggle('held', name === 'pause');
       if (!['none', 'pause'].includes(name)) { [chat, speech, hint].forEach((n) => n.classList.remove('on')); card.replaceChildren(); popPool.forEach((p) => (p.className = 'pop')); }
-      if (name === 'editor') editor.ready(); else if (name === 'start') start.ready(); else screenEl.querySelector('.primary')?.focus({ preventScroll: true });
+      if (name === 'editor') editor.ready(); else if (name === 'start') start.ready(); else if (name === 'gift') link.ready(); else screenEl.querySelector('.primary')?.focus({ preventScroll: true });
     },
     /** The player changed: redraws the hero, the logo, the words and the page's title. Call the setPlayer() of strings.js first. null: nobody yet, the logo has no name. */
     setPlayer(p) {

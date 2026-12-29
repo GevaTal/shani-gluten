@@ -6,12 +6,12 @@ import { newRunner, press, stepRunner, EV, FLY_Y, heroHi, heroLo, touches, overX
 import { buildWorld, buildEndless, KINDS, TUTORIAL_SEC, ENDLESS_WORLD_M, rng } from './levels.js';
 import { createArena, createFight, BOSS_IDS } from './bossfight.js';
 import { createRig } from './camera.js';
-import { createEditor, createStart, askedPlayer } from './editor.js';
-import { cleanPlayer, savedPlayer, DEFAULT } from './shared/player.js';
+import { createEditor, createStart, askedPlayer, whoPlays } from './editor.js';
+import { cleanPlayer, savedPlayer, playerFromLink, linkFor, DEFAULT } from './shared/player.js';
 import { analyse, photoOn } from './photo.js';
 import { cleanMet, calm, newcomer, cardDepth, newChats, stepChats, lostText, CARD_SEC, CARD_SLOW, CARD_OUT, CARD_GUARD } from './jokes.js';
 
-const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, BLINK = 1.7, HIT_SLOW = 0.3, HIT_SEC = 0.9, JOKE_SEC = 1.6, EASE_SEC = 0.2, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CHEER = 1.1, CORN_MAX = 170;
+const VIEW = 80, CROWD_VIEW = 48, CROWD_NEAR = 26, CROWD_MAX = 9, SHADOW_Z = -20, INK_Z = -30, WORD_GAP = 0.4, POWER_WORD = 1.4, RIBBON = 0.22, BOSS_LAMP = 0.3, GONE = 2.4, LEAVE = 1, CORN_GONE = 1.3, LOSE_CLEAR = -12, BLINK = 1.7, HIT_SLOW = 0.3, HIT_SEC = 0.9, JOKE_SEC = 1.6, EASE_SEC = 0.2, LIVES = 3, MAX_LIVES = 4, SUB = 1 / 60, CHEER = 1.1, PARTY = 3, CORN_MAX = 170;
 const POWER_SEC = { stamp: 16, tahini: 9, megabean: 9, popcorn: 4.2, taami: CHOCO.sec }, ROCKET = 1.7;
 const MUSIC = ['kitchen', 'bakery', 'wedding'], SAVE = 'shani-gluten';
 export const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
@@ -24,7 +24,7 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   const arena = createArena(scene, M), bosses = {};
   // what tests and the bot may read
   const G = { state: 'title', paused: false, world: 0, endless: false, god: false, player: newRunner(), foes: [], picks: [], hits: [], log: { splats: 0, choco: 0, bosses: [] }, score: newScore(), lives: LIVES, fight: null, t: 0, rt: 0, dist: 0, travel: 0, speed: 0, lvl: null, power: null, shield: 0, made: 0, card: null, chats: newChats(9) };
-  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatNo = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0, who = null, newLook = false, turn = 0;
+  let next = 0, hintNo = 0, blink = 0, tutorial = 0, stop = 0, slow = 1, slowLeft = 0, aberr = 0, flash = 0, flour = 0, yaw = Math.PI, heroState = '', lashNo = 0, laid = 0, chatNo = 0, phoneNext = null, jokeTill = 0, hintNow = '', hintAt = -9, worldNow = -1, startScore = 0, doughLeft = 0, faceLeft = 0, progress = 0, intensity = 0, swapping = false, fakers = 0, autoIn = 0, ribbon = 0, origin = 0, faceNow = 'focus', quietTill = 0, wordAt = 0, epoch = 0, who = null, newLook = false, turn = 0, gift = null, waiting = null;
   const lost = { losses: 0, last: Number.isInteger(save.lastLost) ? save.lastLost : -1 };
   const timers = [], after = (sec, fn) => timers.push({ sec, fn }), me = () => G.player;
   const screen = (p) => toScreen(p, camera), choco = () => G.power?.kind === 'taami', mega = () => G.power?.kind === 'megabean';
@@ -223,14 +223,14 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     ui.showHud(false); ui.speech(null); ui.bossBar(null);
   }
   function title() {
-    quiet('title'); if (!made) { start.open(); return; } start.close(); rig.go('title', rig.mode === 'title' ? 0 : 1);
+    if (waiting) { const p = waiting; waiting = null; useLink(p); } quiet('title'); if (!made) { start.open(); return; } start.close(); rig.go('title', rig.mode === 'title' ? 0 : 1);
     ui.screen('title', { best: save.best, endless: !!save.won, canContinue: save.world > 0 || !!save.boss });
   }
 
   // --- keys
   const playing = () => !G.paused && ['run', 'boss', 'bossDie', 'clear'].includes(G.state);
   /** Returns true if the press only closed a card: the same finger must then do nothing more. */
-  function act(a, code) { if (editor.on) { if (code === 'Escape') editor.cancel(); } else if (start.on) { if (code === 'Escape') start.back(); } else if (a === 'pause') { if (G.paused) resume(); else pause(); } else if (G.card && G.card.out < 0 && playing()) { if (G.card.t > CARD_GUARD) closeCard(); return true; } else if (playing() && a !== 'any') events(press(me(), a), a); }
+  function act(a, code) { if (editor.on) { if (code === 'Escape') editor.cancel(); } else if (start.on) { if (code === 'Escape') start.back(); } else if (gift) { if (code === 'Escape') giftClose(); } else if (a === 'pause') { if (G.paused) resume(); else pause(); } else if (G.card && G.card.out < 0 && playing()) { if (G.card.t > CARD_GUARD) closeCard(); return true; } else if (playing() && a !== 'any') events(press(me(), a), a); }
   function events(ev, a) {
     if (!ev) return; if (ev & EV.LANE) { hero.act(a === 'left' ? 'laneL' : 'laneR'); audio.sfx('lane', { pan: a === 'left' ? -0.4 : 0.4 }); }
     if (ev & EV.JUMP) audio.sfx('jump'); if (ev & EV.ROLL) audio.sfx('roll'); if (ev & EV.LAND) { hero.act('land'); audio.sfx('land'); } if (ev & EV.WHIP) { crack(); lashNo++; }
@@ -314,23 +314,41 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
     if (what === 'photo') { audio.sfx('power'); face('laugh', 1.4); hero.act('cheer'); turn = 0.3; for (const y of [1.15, 1.5]) fx.burst('sparkle', at(y), { n: 14, scale: 0.6 }); }
   }
   const keep = (p) => { save.player = { ...p, made: true }; store(); };
-  const editor = createEditor({ show: showPlayer, analyse: (file, look) => analyse(file, look), photoState: (name, data) => ui.photoState?.(name, data), keep: (p) => { if (start.on) start.edited(p); else { keep(p); audio.sfx('life'); } }, close: () => { if (start.on) start.edited(null); else if (G.state !== 'start') title(); } });
-  function openEditor(tab = 'face', player = who) { editor.open(player); rig.frame(tab === 'clothes' ? 0 : 1); rig.go('editor', 0.9); face('smile', 0); ui.screen('editor', { player, photo: photoOn(), tab, start: start.on }); }
+  /** She made a character of her own: a link in the address must not bring the other one back at the next visit. */
+  const forgetLink = () => { try { if (playerFromLink(location.hash)) history.replaceState(null, '', location.href.split('#')[0]); } catch { /* a page without an address of its own */ } };
+  const editor = createEditor({ show: showPlayer, analyse: (file, look) => analyse(file, look), photoState: (name, data) => ui.photoState?.(name, data), keep: (p) => { if (start.on) start.edited(p); else { keep(p); forgetLink(); audio.sfx('life'); } }, close: () => { if (start.on) start.edited(null); else if (G.state !== 'start') title(); } });
+  function openEditor(tab = 'face', player = who) { editor.open(player); rig.frame(tab === 'clothes' ? 0 : 1); rig.go('editor', 0.9); face('smile', 0); ui.screen('editor', { player, photo: photoOn(), tab, start: start.on, gift: !!gift }); }
   // --- the first visit. The state is 'start' until the character is made
   const start = createStart({
     rand, edit: (p, tab) => openEditor(tab, p), choices: (list) => ui.startChoices?.(list),
-    screen: (step, d) => { G.state = 'start'; rig.frame(0); rig.go('editor', 0.9); if (step === 1) ui.setPlayer?.(null); ui.screen('start', { step, ...d, photo: photoOn() }); },
+    screen: (step, d) => { G.state = 'start'; rig.frame(0); rig.go('editor', 0.9); if (step === 1) ui.setPlayer?.(null); ui.screen('start', { step, ...d, photo: photoOn(), gift: !!gift }); },
     show: (p, nobody) => { if (!nobody) { showPlayer(p, 'pick'); return; } who = p; newLook = true; setPlayer(DEFAULT); ui.setPlayer?.(null); }, // in step 1 somebody stands there, but it is not the player yet
-    finish: (p) => { showPlayer(p); keep(p); made = true; quiet('start'); ui.screen('none'); rig.go('title', 1); audio.sfx('life'); hero.act('cheer'); face('laugh', 1.6); for (const y of [0.9, 1.5]) fx.burst('sparkle', at(y), { n: 18, scale: 0.8 }); after(CHEER, title); },
-    leave: (p) => { showPlayer(p); title(); },
+    finish: (p) => {
+      showPlayer(p); quiet('start'); audio.sfx('life'); if (gift) { rig.frame(0); rig.go('editor', 0.9); ui.screen('gift', { player: p, url: linkFor(p, location.href) }); party(); return; }
+      keep(p); forgetLink(); made = true; ui.screen('none'); rig.go('title', 1); cheer(); after(CHEER, title);
+    },
+    leave: (p) => { if (gift) giftClose(); else { showPlayer(p); title(); } },
   });
-  function newPlayer() { if (!editor.on) return; const before = editor.abort(); start.open(start.on ? start.old : before); }
-  for (const [e, f] of [['startName', start.name], ['startRandom', start.random], ['startPick', start.pick], ['startOk', start.ok], ['startBuild', () => start.edit('face')], ['startPhoto', () => { if (photoOn()) start.edit('photo'); }], ['startBack', start.back], ['newPlayer', newPlayer]]) ui.on(e, (d) => { audio.sfx('click'); f(d); });
+  function cheer() { hero.act('cheer'); face('laugh', 1.6); for (const y of [0.9, 1.5]) fx.burst('sparkle', at(y), { n: 18, scale: 0.8 }); }
+  function party() { cheer(); after(PARTY, party); }
+  // --- a link for somebody: the same steps for another character, and nothing of the maker changes. gift: {mine}, who the maker plays with, or null before the first character
+  function giftOpen() { if (gift || editor.on || !(G.state === 'title' || start.step === 1)) return; gift = { mine: !made ? null : start.on ? start.old : who }; start.open(null, true); }
+  function giftClose() { if (!gift) return; const { mine } = gift; gift = null; if (editor.on) editor.abort(); start.close(); if (mine) showPlayer(mine); title(); }
+  function giftAgain() { if (gift && !start.on) { quiet('start'); start.open(null, true); } }
+  // --- a link from somebody: with no character on this device it becomes hers, otherwise it is for this visit only
+  function useLink(p) { if (!savedPlayer(save.player)) keep(p); made = true; showPlayer(p); }
+  /** The address changed while the game is open. In a run, in the editor or while making a link it waits for the next title. */
+  function link(hash) {
+    if (askedPlayer(null, query)) return; const p = playerFromLink(hash); if (!p) return; waiting = p; if (gift || (editor.on && !start.on)) return;
+    if (G.state === 'title' || start.on) { if (editor.on) editor.abort(); title(); }
+  }
+  function newPlayer() { if (!editor.on) return; const before = editor.abort(); if (start.on) start.again(); else start.open(before); }
+  for (const [e, f] of [['startName', start.name], ['startRandom', start.random], ['startPick', start.pick], ['startOk', start.ok], ['startBuild', () => start.edit('face')], ['startPhoto', () => { if (photoOn()) start.edit('photo'); }], ['startBack', start.back], ['newPlayer', newPlayer], ['giftOpen', giftOpen], ['giftAgain', giftAgain], ['giftClose', giftClose]]) ui.on(e, (d) => { audio.sfx('click'); f(d); });
   ui.on('openEditor', click(() => { if (G.state === 'title' && !editor.on) openEditor(); })); ui.on('look', editor.change); ui.on('editorDone', editor.done);
   for (const [e, f] of [['editorCancel', editor.cancel], ['dice', editor.dice]]) ui.on(e, () => { audio.sfx('click'); f(); });
   ui.on('photo', editor.photo); ui.on('photoWho', editor.who); ui.on('editorTab', (tab) => { rig.frame(tab === 'clothes' ? 0 : 1); });
-  const query = opts.query ?? new URLSearchParams(), asked = askedPlayer(save, query), kept = savedPlayer(save.player); if (kept) save.player = kept;
-  let made = !!asked || query.get('god') === '1'; showPlayer(asked ?? cleanPlayer(DEFAULT)); dress(); // tests that jump into a world without a character play with a stand-in
+  const query = opts.query ?? new URLSearchParams(), { player: first, keep: isFirst } = whoPlays(save, query, opts.hash), kept = savedPlayer(save.player); if (kept) save.player = kept; if (isFirst) keep(first);
+  let made = !!first || query.get('god') === '1'; showPlayer(first ?? cleanPlayer(DEFAULT)); dress(); // tests that jump into a world without a character play with a stand-in
   ui.on('home', click(title)); ui.on('pause', pause); ui.on('resume', resume);
 
   /** Makes every actor, draws all of them once in each world, and puts them away, so nothing stutters when it first shows up. */
@@ -349,6 +367,6 @@ export function createGame({ R, M, hero, worlds, ui, audio, fx, opts = {} }) {
   }
   /** Tests: jump to a time in a world. */
   function seek(world, sec) { begin(world, 'start', { card: false }); tutorial = 0; G.rt = sec; G.lvl.more?.(sec + 9); G.dist = G.lvl.pace.d(sec); while (next < G.lvl.items.length && G.lvl.items[next].t < sec + 1.2) next++; while (G.lvl.hints[hintNo]?.t < sec) hintNo++; rig.go('play', 0); }
-  Object.defineProperty(G, 'who', { get: () => who });
-  return Object.assign(G, { update, act, playing, pause, resume, title, begin, prewarm, seek, hurt, setPower, save, rig, editor, openEditor, first: start, bosses, startBoss: (i) => begin(i, 'boss'), isSafe: safe, showsTitle: () => G.state === 'title' });
+  Object.defineProperty(G, 'who', { get: () => who }); Object.defineProperty(G, 'gift', { get: () => !!gift });
+  return Object.assign(G, { update, act, playing, pause, resume, title, begin, prewarm, seek, hurt, setPower, save, rig, editor, openEditor, first: start, link, bosses, startBoss: (i) => begin(i, 'boss'), isSafe: safe, showsTitle: () => G.state === 'title' });
 }

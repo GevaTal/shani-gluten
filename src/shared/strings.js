@@ -61,6 +61,9 @@ const RAW = {
   // the first visit: who is playing. The first step comes before we know the form of address, so it speaks to nobody in particular.
   start: { title: 'מי בורח מהגלוטן?', lead: 'הוא כבר בדרך. צריך להזדהות מהר.', name: 'שם', address: 'איך לפנות?', go: 'קדימה', how: '{n}, איך {את נראית|אתה נראה}?', back: 'חזרה', ok: 'זה אני!',
     random: 'הפתעה', randomSub: 'שלוש דמויות לבחירה, ואפשר עוד ועוד', more: 'עוד שלוש', which: 'מי מהן {את|אתה}?', build: 'לבנות דמות', buildSub: 'אף, גבות, בגדים. הכול.', photo: 'לפי תמונה', photoSub: 'סלפי אחד, והמשחק מצייר' },
+  // a character made for somebody else, sent as a link. {n} and the form are theirs, so the maker is never spoken to by form.
+  gift: { open: 'להכין לינק למישהו', openSub: 'עם השם והדמות שלו, מוכן למשחק', title: 'למי הלינק?', lead: 'מכינים דמות, שולחים, והגלוטן כבר ירדוף.', name: 'השם שלו או שלה', address: 'איך לפנות?', how: 'איך {n} {נראית|נראה}?', which: 'מי מהן {n}?', who: 'יש פה כמה אנשים. מי מהם {n}?', note: 'תמונה של מישהו אחר: רק בהסכמה, ורק מגיל 18.', ok: 'להכין לינק',
+    ready: 'הלינק של {n} מוכן!', readySub: 'מי שפותח אותו מתחיל לשחק ישר בתור {n}.', copy: 'להעתיק', copied: 'הועתק!', share: 'לשלוח', another: 'עוד לינק', close: 'סיימתי', text: '{n}, הגלוטן בדרך {אלייך|אליך}. {תברחי|תברח}!' },
   // the character editor
   editor: { open: 'לשנות דמות', title: 'מי בורח מהגלוטן?', name: 'שם', address: 'איך לפנות {אלייך|אליך}?', f: 'את', m: 'אתה', done: 'זה אני!', reset: 'שחקן חדש', dice: 'הפתעה',
     tabs: { face: 'פנים', hair: 'שיער', extras: 'תוספות', clothes: 'בגדים' },

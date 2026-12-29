@@ -51,3 +51,21 @@ export function threeRandom(g, rand = Math.random) {
   for (let tries = 0; out.length < 3; tries++) { const c = { look: randomLook(rand, g === 'm' ? 'm' : 'f'), outfit: OUTFITS[Math.floor(rand() * OUTFITS.length)] }; if (tries > 60 || out.every((o) => o.look.hair !== c.look.hair && far(o, c) >= 3)) out.push(c); }
   return out;
 }
+
+// A whole player in a short text, for a link. Lists in OPTIONS and OUTFITS may only grow at their end, or old links change.
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz', PACK = /^1([fm])([0-9a-z])([0-9a-z]{6})([0-9a-f]{24})([0-9a-z]{11})\.([\w-]{1,80})$/;
+export function packPlayer(p) {
+  const c = cleanPlayer(p), l = c.look, name = btoa(String.fromCharCode(...new TextEncoder().encode(c.name))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  return '1' + c.g + DIGITS[OUTFITS.indexOf(c.outfit)] + Object.keys(OPTIONS).map((k) => DIGITS[OPTIONS[k].indexOf(l[k])]).join('') + Object.keys(COLORS).map((k) => l[k].slice(1)).join('') + RANGES.map((k) => DIGITS[Math.round(l[k] * 35)]).join('') + '.' + name;
+}
+/** The player from such a text, or null. */
+export function unpackPlayer(text) {
+  const m = PACK.exec(String(text ?? '')); if (!m) return null; const [, g, outfit, options, colors, ranges, name] = m, look = {};
+  try {
+    Object.keys(OPTIONS).forEach((k, i) => { look[k] = OPTIONS[k][DIGITS.indexOf(options[i])]; }); Object.keys(COLORS).forEach((k, i) => { look[k] = '#' + colors.slice(i * 6, i * 6 + 6); }); RANGES.forEach((k, i) => { look[k] = DIGITS.indexOf(ranges[i]) / 35; });
+    const n = cleanName(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(name.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))); return n ? cleanPlayer({ name: n, g, outfit: OUTFITS[DIGITS.indexOf(outfit)], look }) : null;
+  } catch { return null; }
+}
+/** The address that opens the game with this player. The part after # stays in the browser: no server sees it. */
+export const linkFor = (p, here) => here.split(/[?#]/)[0] + '#p=' + packPlayer(p);
+export const playerFromLink = (hash) => unpackPlayer(/^#p=(.+)$/.exec(hash ?? '')?.[1]);
